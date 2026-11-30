@@ -58,17 +58,35 @@ export const usuarioRepository = {
     return prisma.usuario.count({ where: { perfil: 'ADMIN', ativo: true } });
   },
 
-  registrarFalhaLogin(id, tentativasLogin, bloqueadoAte) {
-    return prisma.usuario.update({
+  // A3: incremento ATÔMICO no banco (UPDATE ... SET tentativas = tentativas + 1).
+  // Requisições paralelas não "perdem" tentativas, então não dá para furar o bloqueio.
+  // Devolve { bloqueado, tentativas }.
+  async registrarFalhaLogin(id, { maxTentativas, bloqueioMinutos }) {
+    const { tentativasLogin } = await prisma.usuario.update({
       where: { id },
-      data: { tentativasLogin, bloqueadoAte },
+      data: { tentativasLogin: { increment: 1 } },
+      select: { tentativasLogin: true },
     });
+
+    if (tentativasLogin < maxTentativas) {
+      return { bloqueado: false, tentativas: tentativasLogin };
+    }
+
+    // Atingiu o limite: bloqueia e zera o contador. O "gte" no WHERE faz isso uma única vez.
+    await prisma.usuario.updateMany({
+      where: { id, tentativasLogin: { gte: maxTentativas } },
+      data: { tentativasLogin: 0, bloqueadoAte: new Date(Date.now() + bloqueioMinutos * 60000) },
+    });
+    return { bloqueado: true, tentativas: tentativasLogin };
   },
 
-  registrarLoginSucesso(id) {
-    return prisma.usuario.update({
-      where: { id },
+  // Só conclui o login se a conta NÃO estiver bloqueada neste instante.
+  // Fecha a corrida em que a senha certa chega junto com o bloqueio. Devolve true/false.
+  async registrarLoginSucesso(id) {
+    const r = await prisma.usuario.updateMany({
+      where: { id, OR: [{ bloqueadoAte: null }, { bloqueadoAte: { lte: new Date() } }] },
       data: { tentativasLogin: 0, bloqueadoAte: null, ultimoLogin: new Date() },
     });
+    return r.count === 1;
   },
 };

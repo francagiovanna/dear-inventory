@@ -3,6 +3,10 @@ import { prisma } from '../config/prisma.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import authRoutes from './auth.routes.js';
 import usuariosRoutes from './usuarios.routes.js';
+import categoriasRoutes from './categorias.routes.js';
+import produtosRoutes from './produtos.routes.js';
+import estoqueRoutes from './estoque.routes.js';
+import financeiroRoutes from './financeiro.routes.js';
 
 const router = Router();
 
@@ -17,7 +21,11 @@ router.get(
 
 router.use('/auth', authRoutes);
 router.use('/usuarios', usuariosRoutes);
+router.use('/categorias', categoriasRoutes);
+router.use('/produtos', produtosRoutes);
+router.use('/estoque', estoqueRoutes);
+router.use('/financeiro', financeiroRoutes);
 
-// Próximas etapas: /categorias, /produtos, /estoque, /financeiro, /relatorios, /alertas
+// Próximas etapas: /relatorios, /alertas, /painel, /auditoria
 
 export default router;
