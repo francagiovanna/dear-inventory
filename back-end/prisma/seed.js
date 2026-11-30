@@ -35,6 +35,12 @@ async function main() {
     create: { chave: 'DIAS_ALERTA_VENCIMENTO', valor: '30' },
   });
 
+  await prisma.configuracao.upsert({
+    where: { chave: 'DIAS_ALERTA_COBRANCA' },
+    update: {},
+    create: { chave: 'DIAS_ALERTA_COBRANCA', valor: '7' },
+  });
+
   console.log('Seed concluído. Login: admin | Troque a senha no primeiro acesso.');
 }
 
@@ -44,4 +50,3 @@ main()
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());
-

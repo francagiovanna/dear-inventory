@@ -26,6 +26,12 @@ enum StatusMovimentacao {
   PENDENTE
   CONCLUIDA
   ESTORNADA
+  RECUSADA      
+}
+
+enum TipoEntrada {   
+  COMPRA
+  AJUSTE
 }
 
 enum TipoSaida {
@@ -136,6 +142,7 @@ model Entrada {
   usuarioId     Int                @map("usuario_id")
   observacao    String?            @db.VarChar(255)
   status        StatusMovimentacao @default(CONCLUIDA)
+  tipo          TipoEntrada        @default(COMPRA)
 
   // estorno (RN-10): nunca apagar, apenas marcar
   estornadaEm          DateTime? @map("estornada_em")
