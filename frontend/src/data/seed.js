@@ -1,6 +1,7 @@
 import { hoje } from '../utils/format'
 
-// Dados de exemplo. Quando o backend existir, isto some e entra a API.
+// SOMENTE desenvolvimento/demonstração (layout, protótipos). Não é importado por nenhuma tela nem pelo
+// Os dados operacionais vêm da API. O seed oficial do banco está em back-end/prisma/seed.js.
 export function seed() {
   const cats = ['Laticínios', 'Grãos', 'Mercearia', 'Bebidas']
 

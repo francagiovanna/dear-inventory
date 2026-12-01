@@ -301,3 +301,11 @@ a.av:hover { background: var(--head); }
 .chart .gl { stroke: var(--line); stroke-width: 1; }
 
 .home a { text-decoration: none; }
+/* Notificações (mensagens de sucesso/erro da API) */
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.toast { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-radius: var(--rs); background: var(--card); color: var(--txt); border: 1px solid var(--line); border-left: 4px solid var(--blue); box-shadow: 0 6px 20px #10182826; font-size: 14px; }
+.toast.sucesso { border-left-color: var(--ok); }
+.toast.erro { border-left-color: var(--bad); }
+.toast span { flex: 1; }
+.toast button { background: none; border: 0; color: var(--mut); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
+.splash { min-height: 100vh; display: grid; place-items: center; color: var(--mut); font-weight: 600; }

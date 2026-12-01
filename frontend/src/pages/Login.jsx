@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import AuthLayout from '../components/AuthLayout'
+import { mensagemDeErro } from '../services/api'
 
 // Ícones inline
 const Svg = ({ children }) => (
@@ -11,7 +12,7 @@ const Svg = ({ children }) => (
 )
 
 export default function Login() {
-  const { entrar } = useAuth()
+  const { user, carregando, aviso, limparAviso, entrar } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -25,26 +26,27 @@ export default function Login() {
     setErro('')
 
     if (!email.trim() || !senha) {
-      setErro('Informe e-mail e senha.')
+      setErro('Informe login e senha.')
       return
     }
 
     if (enviando) return
     setEnviando(true)
+    limparAviso()
 
     try {
-      const resultado = await entrar(email.trim(), senha)
-      if (resultado !== true) {
-        setErro('E-mail ou senha inválidos.')
-        return
-      }
+      await entrar(email.trim(), senha)
       navigate('/', { replace: true })
-    } catch {
-      setErro('Não foi possível entrar. Tente novamente.')
+    } catch (e) {
+      // Mensagem vem da API (credenciais inválidas, conta bloqueada, servidor fora do ar...)
+      setErro(mensagemDeErro(e))
     } finally {
       setEnviando(false)
     }
   }
+
+  // Já autenticado (ex.: voltou para /login): vai direto ao painel.
+  if (!carregando && user) return <Navigate to="/" replace />
 
   return (
     <AuthLayout>
@@ -52,18 +54,19 @@ export default function Login() {
         <h1>Bem-vindo de volta</h1>
         <p className="sub">Acesse sua conta para continuar</p>
 
-        <label htmlFor="email">E-mail</label>
+        <label htmlFor="email">Login</label>
         <div className="login-input">
           <Svg>
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="m3 7 9 6 9-6" />
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
           </Svg>
           <input
             id="email"
-            type="email"
+            type="text"
             autoComplete="username"
             autoFocus
-            placeholder="Digite seu e-mail"
+            maxLength={254}
+            placeholder="Digite seu login"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -111,6 +114,7 @@ export default function Login() {
           </button>
         </div>
         {ajuda && <div className="login-help">Para redefinir sua senha, fale com o administrador do sistema.</div>}
+        {aviso && !erro && <div className="login-help" role="status">{aviso}</div>}
         {erro && <div className="err" role="alert" style={{ margin: '0 0 14px' }}>{erro}</div>}
 
         <button type="submit" className="btn login-btn" disabled={enviando}>
@@ -123,7 +127,7 @@ export default function Login() {
           )}
         </button>
 
-        <p className="login-note">Não tem uma conta? <Link to="/cadastro">Solicite acesso</Link></p>
+        <p className="login-note">Não tem uma conta? <Link to="/cadastro">Saiba como obter acesso</Link></p>
       </form>
     </AuthLayout>
   )

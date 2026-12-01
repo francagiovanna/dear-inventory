@@ -23,9 +23,10 @@ const PAGINAS = {
 }
 
 // Bloqueia rota sem login ou sem o perfil certo (RF-01, RF-05).
-// ATENÇÃO: no sistema real, essa checagem também precisa existir no servidor (RNF-04).
+// Isto só organiza a navegação: a autorização de verdade é feita pela API em cada requisição (RNF-04).
 function Protegida({ perfis, children }) {
-  const { user } = useAuth()
+  const { user, carregando } = useAuth()
+  if (carregando) return <div className="splash">Carregando…</div>
   if (!user) return <Navigate to="/login" replace />
   if (perfis && !perfis.includes(user.perfil)) return <Navigate to="/" replace />
   return children

@@ -1,0 +1,13 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { auditoriaController as c } from '../controllers/auditoria.controller.js';
+import { PERMISSOES } from '../config/permissoes.js';
+import { auth } from '../middlewares/auth.js';
+import { authorize } from '../middlewares/authorize.js';
+import { validate } from '../middlewares/validate.js';
+import { asyncHandler as h } from '../utils/asyncHandler.js';
+import { dataISO } from '../validators/common.validator.js';
+const router = Router();
+const query = z.object({ usuarioId: z.coerce.number().int().positive().optional(), acao: z.string().trim().min(1).max(60).optional(), entidade: z.string().trim().min(1).max(60).optional(), inicio: dataISO('O início').optional(), fim: dataISO('O fim').optional(), pagina: z.coerce.number().int().min(1).default(1), limite: z.coerce.number().int().min(1).max(100).default(50) }).refine((q) => Boolean(q.inicio) === Boolean(q.fim), { path: ['fim'], message: 'Informe início e fim juntos' });
+router.get('/', auth, authorize(...PERMISSOES.auditoria.ler), validate(query, 'query'), h(c.listar));
+export default router;

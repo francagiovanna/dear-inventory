@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useStore } from '../context/StoreContext'
 import { MENU, PERFIS } from '../config/menu'
-import { gerarAlertas } from '../utils/stock'
+import { alertaService } from '../services/alerta.service'
+import { useApi } from '../hooks/useApi'
 import Icon from './Icon'
 import AvisoItem from './AvisoItem'
 import { DearMark } from './DearLogo'
 
 export default function Layout() {
   const { user, sair } = useAuth()
-  const { db } = useStore()
   const [mini, setMini] = useState(false)
   const [pop, setPop] = useState(null) // 'avisos' | 'user' | null
   const [tema, setTema] = useState(() => document.documentElement.dataset.theme || 'light')
+  const { dados: resultadoAlertas } = useApi(() => alertaService.listar({ lido: false, pagina: 1, limite: 6 }), [], { intervaloMs: 60000, ativo: Boolean(user) })
 
   useEffect(() => {
     document.documentElement.dataset.theme = tema
@@ -31,7 +31,8 @@ export default function Layout() {
   // Sem usuário (logo após sair), volta para o login antes de ler user.perfil.
   if (!user) return <Navigate to="/login" replace />
 
-  const alertas = gerarAlertas(db, user.perfil)
+  const alertas = resultadoAlertas?.dados || []
+  const totalAlertas = resultadoAlertas?.paginacao?.total ?? alertas.length
   const itens = MENU.filter((m) => m.perfis.includes(user.perfil))
   const grupos = [...new Set(itens.map((i) => i.grupo))]
 
@@ -49,7 +50,7 @@ export default function Layout() {
               <NavLink key={i.to} to={i.to} end className={({ isActive }) => 'nav' + (isActive ? ' on' : '')} title={i.label}>
                 <Icon nome={i.icone} />
                 <span className="lbl">{i.label}</span>
-                {i.to === '/alertas' && alertas.length > 0 && <span className="nav-n lbl">{alertas.length}</span>}
+                {i.to === '/alertas' && totalAlertas > 0 && <span className="nav-n lbl">{totalAlertas}</span>}
               </NavLink>
             ))}
           </div>
@@ -71,14 +72,14 @@ export default function Layout() {
         <div className="pop-wrap">
           <button className="icon-btn" onClick={() => setPop(pop === 'avisos' ? null : 'avisos')} title="Avisos">
             <Icon nome="bell" />
-            {alertas.length > 0 && <span className="badge">{alertas.length}</span>}
+            {totalAlertas > 0 && <span className="badge">{totalAlertas}</span>}
           </button>
           {pop === 'avisos' && (
             <div className="pop">
               <b>Avisos</b>
               {alertas.length === 0 && <p className="mut">Tudo em ordem.</p>}
               <div className="av-list">
-                {alertas.slice(0, 6).map((a, i) => <AvisoItem key={i} a={a} onClick={() => setPop(null)} />)}
+                {alertas.map((a) => <AvisoItem key={a.id} a={{ tipo: a.tipo === 'PRODUTO_VENCIDO' ? 'vencido' : a.tipo === 'PRODUTO_VENCENDO' ? 'vencendo' : a.tipo === 'COBRANCA_VENCENDO' || a.tipo === 'COBRANCA_VENCIDA' ? 'conta' : 'estoque', titulo: a.mensagem, detalhe: a.produto ? `${a.produto.codigo} · ${a.produto.nome}` : a.despesa?.descricao, to: '/alertas' }} onClick={() => setPop(null)} />)}
               </div>
               <Link className="pop-link" to="/alertas" onClick={() => setPop(null)}>Ver todos os alertas</Link>
             </div>

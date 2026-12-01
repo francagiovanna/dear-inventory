@@ -118,3 +118,29 @@ Exemplo `GET /resumo?inicio=2026-10-01&fim=2026-10-31`:
 Fórmula: `lucro = totalSaidas − custoMercadoriaVendida − despesasTotal`. `totalEntradas` = compras (tipo COMPRA concluídas; ajustes e estornadas ficam fora). Despesas do período = não canceladas, por data de vencimento.
 
 Erros novos: `DESPESA_PAGA` (409: editar/cancelar/pagar de novo uma despesa paga), `DESPESA_CANCELADA` (409), `DESPESA_NAO_PAGA` (409: reabrir uma não paga), `DESPESA_JA_PROCESSADA` (409), `PERIODO_INVALIDO` e `PERIODO_MUITO_LONGO` (400), `DATA_FUTURA` (400: pagamento no futuro), `VALIDACAO` (400: valor <= 0, categoria fora da lista etc.).
+
+## Relatórios (`/api/relatorios`)
+
+Requer autenticação. ADMIN, GERENTE e FINANCEIRO podem consultar estoque, entradas e saídas. Relatórios financeiro e de lucro também são somente leitura para os três perfis. Períodos aceitam `inicio` e `fim` juntos (`AAAA-MM-DD`), até 366 dias; sem datas, usa o mês atual. Listas retornam `dados`, `totais`, `periodo` e `paginacao`; `limite` máximo 100.
+
+| Método e rota | Filtros e resultado |
+|---|---|
+| GET `/entradas` | `categoriaId`, período, paginação, `ordenarPor`, `ordem`. Entradas concluídas com quantidade, custo total e subtotais por categoria. |
+| GET `/saidas` | `categoriaId`, `tipo`, período, paginação, ordenação. Saídas concluídas com vendas, custo das vendas, perdas/descartes e subtotais por categoria. |
+| GET `/estoque` | `categoriaId`, paginação, `ordenarPor` (`codigo`, `nome`, `estoqueAtual`, `custo` ou `categoria`), `ordem`. Saldo atual por produto, valor = saldo x custo e totais por categoria. |
+| GET `/financeiro` | período e `categoria` da despesa. Mesmo resumo de `/api/financeiro/resumo`. |
+| GET `/lucro` | período e `categoria`. Vendas, CMV, despesas, perdas, lucro e lucro após perdas conforme `docs/DECISOES.md`. |
+
+Ordenação aceita `dataEntrada`, `dataSaida`, `quantidade`, `tipo` ou `id`; ordem `asc`/`desc`. Dinheiro e quantidades são strings decimais. Só saídas `VENDA` contam como faturamento.
+
+## Alertas (`/api/alertas`)
+
+`GET /` lista alertas visíveis ao perfil (`lido=true|false`, `pagina`, `limite`). A consulta sincroniza alertas com o banco: estoque baixo, lotes vencidos/próximos do vencimento e despesas vencidas/próximas do vencimento. Os prazos são `DIAS_ALERTA_VENCIMENTO` e `DIAS_ALERTA_COBRANCA` na tabela `configuracoes` (padrões 30 e 7 dias). FINANCEIRO recebe apenas alertas de cobrança; ADMIN e GERENTE recebem todos os tipos.
+
+`PATCH /:id/lido` marca um alerta visível como lido. A chave de deduplicação é por produto/lote ou despesa/tipo; a mesma condição não é criada novamente após leitura. Um novo lote/validade ou um novo estado da cobrança pode gerar chave distinta.
+
+## Painel e auditoria
+
+`GET /api/painel/resumo` está disponível a todos os perfis autenticados e retorna totais reais de estoque, vendas do mês, resumo financeiro do mês e lotes em risco, com data de geração.
+
+`GET /api/auditoria` é restrito a ADMIN. Filtros: `usuarioId`, `acao`, `entidade`, `inicio`, `fim`, `pagina`, `limite`; datas juntas e no máximo 366 dias. A resposta paginada inclui ator, ação, entidade, detalhes, IP e data. Senhas e hashes não devem ser registrados em detalhes de auditoria.

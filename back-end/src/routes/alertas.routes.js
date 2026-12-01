@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { alertaController as c } from '../controllers/alerta.controller.js';
+import { PERMISSOES } from '../config/permissoes.js';
+import { auth } from '../middlewares/auth.js';
+import { authorize } from '../middlewares/authorize.js';
+import { validate } from '../middlewares/validate.js';
+import { asyncHandler as h } from '../utils/asyncHandler.js';
+import { idParamSchema } from '../validators/common.validator.js';
+const router = Router();
+router.use(auth, authorize(...PERMISSOES.alertas.ler));
+router.get('/', validate(z.object({ lido: z.enum(['true', 'false']).transform((x) => x === 'true').optional(), pagina: z.coerce.number().int().min(1).default(1), limite: z.coerce.number().int().min(1).max(100).default(50) }), 'query'), h(c.listar));
+router.patch('/:id/lido', validate(idParamSchema, 'params'), h(c.marcarLido));
+export default router;
