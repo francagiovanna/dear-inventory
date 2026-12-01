@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { estoqueService } from '../back-end/src/services/estoque.service.js';
-import { estoqueRepository } from '../back-end/src/repositories/estoque.repository.js';
-import { AppError } from '../back-end/src/errors/AppError.js';
-import { CODIGOS } from '../back-end/src/errors/codigos.js';
+import { estoqueService } from '../backend/src/services/estoque.service.js';
+import { estoqueRepository } from '../backend/src/repositories/estoque.repository.js';
+import { AppError } from '../backend/src/errors/AppError.js';
+import { CODIGOS } from '../backend/src/errors/codigos.js';
 import { db, reset, criarProduto, criarUsuario, semearEntrada } from './helpers/fakeDb.js';
 import { dataDaquiA, diasAFrente, erroDe } from './helpers/util.js';
 

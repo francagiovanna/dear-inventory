@@ -1,8 +1,7 @@
-
 import { Link } from 'react-router-dom'
-import PageHeader from '../components/PageHeader'
 import Icon from '../components/Icon'
 import Tag from '../components/Tag'
+import AvisoItem from '../components/AvisoItem'
 import { useAuth } from '../context/AuthContext'
 import { useApi } from '../hooks/useApi'
 import { painelService } from '../services/painel.service'
@@ -11,6 +10,13 @@ import { alertaService } from '../services/alerta.service'
 import { brl, fd } from '../utils/format'
 
 const money = (v) => brl(Number(v || 0))
+
+// Converte o tipo de alerta da API para o tipo visual do AvisoItem.
+const tipoAviso = (tipo) =>
+  tipo === 'PRODUTO_VENCIDO' ? 'vencido'
+  : tipo === 'PRODUTO_VENCENDO' ? 'vencendo'
+  : tipo === 'COBRANCA_VENCENDO' || tipo === 'COBRANCA_VENCIDA' ? 'conta'
+  : 'estoque'
 
 export default function Painel() {
   const { user } = useAuth()
@@ -50,37 +56,38 @@ export default function Painel() {
 
   const kpis = resumo
     ? [
+        { label: 'Unidades em estoque', valor: resumo.estoque.unidades, icone: 'layers', cor: 'var(--blue)' },
+        { label: 'Valor em estoque', valor: money(resumo.estoque.valorEmEstoque), icone: 'dollar', cor: 'var(--ok)' },
+        { label: 'Abaixo do mínimo', valor: resumo.estoque.abaixoDoMinimo, icone: 'bell', cor: 'var(--orange)' },
+        { label: 'Lotes vencidos', valor: resumo.validade.vencidos, icone: 'tag', cor: 'var(--bad)' },
+      ]
+    : []
+
+  const financeiro = resumo
+    ? [
         {
-          label: 'Unidades em estoque',
-          valor: resumo.estoque.unidades,
-          icone: 'layers'
+          label: `vendas no mês · ${resumo.vendas.registros} registros`,
+          valor: money(resumo.vendas.total),
+          icone: 'chart',
+          cor: 'var(--blue)'
         },
         {
-          label: 'Valor em estoque',
-          valor: money(resumo.estoque.valorEmEstoque),
-          icone: 'dollar'
+          label: 'despesas do mês',
+          valor: money(resumo.financeiro.despesasTotal),
+          icone: 'tag',
+          cor: 'var(--violet)'
         },
         {
-          label: 'Abaixo do mínimo',
-          valor: resumo.estoque.abaixoDoMinimo,
-          icone: 'bell'
-        },
-        {
-          label: 'Lotes vencidos',
-          valor: resumo.validade.vencidos,
-          icone: 'layers'
+          label: 'lucro calculado',
+          valor: money(resumo.financeiro.lucro),
+          icone: 'chart',
+          cor: Number(resumo.financeiro.lucro) >= 0 ? 'var(--ok)' : 'var(--bad)'
         },
       ]
     : []
 
   return (
     <div className="home">
-      <PageHeader titulo="Painel" trilha="Principal">
-        <button className="btn sec" onClick={() => recarregar()}>
-          Atualizar
-        </button>
-      </PageHeader>
-
       <div className="home-top">
         <div>
           <p className="home-oi">Olá, {primeiroNome}!</p>
@@ -93,26 +100,30 @@ export default function Painel() {
         <div className="atalhos">
           {user.perfil !== 'FINANCEIRO' && (
             <Link to="/estoque?novo=E" className="atalho pri">
-              Registrar entrada
+              <Icon nome="layers" size={16} /> Registrar entrada
             </Link>
           )}
 
           {user.perfil !== 'FINANCEIRO' && (
             <Link to="/estoque?novo=S" className="atalho">
-              Registrar saída
+              <Icon nome="layers" size={16} /> Registrar saída
             </Link>
           )}
 
           {user.perfil !== 'GERENTE' && (
             <Link to="/financeiro?novo=1" className="atalho">
-              Nova despesa
+              <Icon nome="dollar" size={16} /> Nova despesa
             </Link>
           )}
+
+          <button type="button" className="atalho" onClick={() => recarregar()}>
+            Atualizar
+          </button>
         </div>
       </div>
 
       {erro && (
-        <div className="err" role="alert">
+        <div className="err" role="alert" style={{ marginBottom: 16 }}>
           {erro}
         </div>
       )}
@@ -124,67 +135,40 @@ export default function Painel() {
       <div className="stats">
         {kpis.map((k) => (
           <div className="stat" key={k.label}>
-            <span className="stat-ic">
+            <span className="stat-ic" style={{ '--c': k.cor }}>
               <Icon nome={k.icone} size={22} />
             </span>
 
             <div className="stat-tx">
               <small>{k.label}</small>
               <b>{k.valor}</b>
-              <span className="mut">Base atual</span>
             </div>
           </div>
         ))}
       </div>
 
       {resumo && (
-        <div className="kpis">
-          <div className="kpi">
-            <div className="ic blue">
-              <Icon nome="chart" size={20} />
-            </div>
-
-            <div>
-              <b>{money(resumo.vendas.total)}</b>
-              <span>
-                vendas no mês · {resumo.vendas.registros} registros
+        <div className="stats">
+          {financeiro.map((k) => (
+            <div className="stat" key={k.label}>
+              <span className="stat-ic" style={{ '--c': k.cor }}>
+                <Icon nome={k.icone} size={22} />
               </span>
-            </div>
-          </div>
 
-          <div className="kpi">
-            <div className="ic warn">
-              <Icon nome="tag" size={20} />
+              <div className="stat-tx">
+                <b>{k.valor}</b>
+                <small>{k.label}</small>
+              </div>
             </div>
-
-            <div>
-              <b>{money(resumo.financeiro.despesasTotal)}</b>
-              <span>despesas do mês</span>
-            </div>
-          </div>
-
-          <div className="kpi">
-            <div
-              className={
-                'ic ' +
-                (Number(resumo.financeiro.lucro) >= 0 ? 'ok' : 'bad')
-              }
-            >
-              <Icon nome="chart" size={20} />
-            </div>
-
-            <div>
-              <b>{money(resumo.financeiro.lucro)}</b>
-              <span>lucro calculado</span>
-            </div>
-          </div>
+          ))}
         </div>
       )}
 
       <div className="grid g2">
         <div className="panel pad">
-          <div className="panel-h">
+          <div className="panel-h" style={{ margin: '-18px -18px 0' }}>
             <span className="sec-t">
+              <Icon nome="bell" size={18} />
               Produtos abaixo do mínimo
             </span>
 
@@ -207,10 +191,7 @@ export default function Painel() {
                   <tr key={p.id}>
                     <td>
                       <b>{p.nome}</b>
-                      <small
-                        className="mut"
-                        style={{ display: 'block' }}
-                      >
+                      <small className="mut" style={{ display: 'block' }}>
                         {p.categoria?.nome}
                       </small>
                     </td>
@@ -240,24 +221,28 @@ export default function Painel() {
         </div>
 
         <div className="panel pad">
-          <div className="panel-h">
+          <div className="av-head">
             <span className="sec-t">
+              <Icon nome="bell" size={18} />
               Alertas não lidos
             </span>
 
-            <Link to="/alertas">Ver todos →</Link>
+            <Link className="av-all" to="/alertas">Ver todos →</Link>
           </div>
 
           <div className="av-list">
             {(alertas?.dados || []).map((a) => (
-              <div className="av" key={a.id}>
-                <span className="av-ic">!</span>
-
-                <span className="av-tx">
-                  <b>{a.mensagem}</b>
-                  <small>{fd(a.criadoEm?.slice(0, 10))}</small>
-                </span>
-              </div>
+              <AvisoItem
+                key={a.id}
+                a={{
+                  tipo: tipoAviso(a.tipo),
+                  titulo: a.mensagem,
+                  detalhe: a.produto
+                    ? `${a.produto.codigo} · ${a.produto.nome}`
+                    : a.despesa?.descricao || fd(a.criadoEm?.slice(0, 10)),
+                  to: '/alertas'
+                }}
+              />
             ))}
 
             {alertas?.dados?.length === 0 && (
@@ -269,7 +254,10 @@ export default function Painel() {
 
       <div className="panel" style={{ marginTop: 16 }}>
         <div className="panel-h">
-          <span className="sec-t">Saídas recentes</span>
+          <span className="sec-t">
+            <Icon nome="chart" size={18} />
+            Saídas recentes
+          </span>
           <Link to="/relatorios">Abrir relatórios →</Link>
         </div>
 

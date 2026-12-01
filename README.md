@@ -21,12 +21,12 @@ CREATE DATABASE dear_inventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 Abra um terminal na pasta principal do projeto:
 
 ```powershell
-cd .\back-end
+cd .\backend
 Copy-Item .env.example .env
 notepad .env
 ```
 
-No `back-end/.env`, configure:
+No arquivo `backend/.env`, configure:
 
 - `DATABASE_URL`: usuário, senha, endereço, porta e banco MySQL. Exemplo: `mysql://root:SUA_SENHA@localhost:3306/dear_inventory`.
 - `JWT_SECRET`: segredo aleatório para assinar os tokens.
@@ -70,11 +70,11 @@ O Vite mostrará o endereço do frontend, normalmente `http://localhost:5173`. A
 VITE_API_URL=http://localhost:3333/api
 ```
 
-O backend já vem configurado para aceitar `http://localhost:5173` em `CORS_ORIGIN`. Se o Vite usar outra porta, ajuste `CORS_ORIGIN` no `back-end/.env` e reinicie a API.
+O backend já vem configurado para aceitar `http://localhost:5173` em `CORS_ORIGIN`. Se o Vite usar outra porta, ajuste `CORS_ORIGIN` no `backend/.env` e reinicie a API.
 
 ## 4. Acesse e confira a integração
 
-Use as credenciais definidas no `back-end/.env`:
+Use as credenciais definidas no `backend/.env`:
 
 - Login `admin`; senha igual a `SEED_ADMIN_SENHA`.
 - Logins `gerente.demo` e `financeiro.demo`; senha igual a `SEED_DEMO_SENHA`.
@@ -94,9 +94,8 @@ Para encerrar cada servidor, volte ao terminal correspondente e pressione `Ctrl+
 
 ## Pastas
 
-- `back-end/`: API Express, Prisma, migrações e seed.
+- `backend/`: API Express, Prisma, migrações e seed.
 - `frontend/`: interface React + Vite.
 - `docs/API.md`: contrato dos endpoints.
 - `docs/DECISOES.md`: decisões e pendências do projeto.
 
-Os READMEs de `back-end/` e `frontend/` contêm detalhes específicos de cada parte.

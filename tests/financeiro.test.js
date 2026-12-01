@@ -1,10 +1,10 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import app from '../back-end/src/app.js';
-import { calcularLucro } from '../back-end/src/config/financeiro.js';
-import { CODIGOS } from '../back-end/src/errors/codigos.js';
-import { financeiroService } from '../back-end/src/services/financeiro.service.js';
-import { gerarToken } from '../back-end/src/utils/jwt.js';
+import app from '../backend/src/app.js';
+import { calcularLucro } from '../backend/src/config/financeiro.js';
+import { CODIGOS } from '../backend/src/errors/codigos.js';
+import { financeiroService } from '../backend/src/services/financeiro.service.js';
+import { gerarToken } from '../backend/src/utils/jwt.js';
 import { db, reset, criarUsuario } from './helpers/fakeDb.js';
 import { despesas, resetFinanceiro, semearDespesa, semearEntradaCompra, semearSaida } from './helpers/fakeFinanceiro.js';
 import { diasAFrente, erroDe } from './helpers/util.js';

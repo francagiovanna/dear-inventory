@@ -1,9 +1,9 @@
 # DEAR Inventory — Front-end
 
-Interface React + Vite do DEAR Inventory. Consome a API REST do back-end (`../back-end`).
+Interface React + Vite do DEAR Inventory. Consome a API REST do back-end (`../backend`).
 
 ## Como rodar
-Antes, suba o back-end (veja `../back-end/README.md`).
+Antes, suba o back-end (veja `../backend/README.md`).
 ```bash
 cp .env.example .env     # VITE_API_URL aponta para a API (padrão: http://localhost:3333/api)
 npm install
