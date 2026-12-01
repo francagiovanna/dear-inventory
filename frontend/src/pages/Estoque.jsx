@@ -1,54 +1,76 @@
-import { useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import Abas from '../components/Abas'
-import Paginacao, { usePaginacao } from '../components/Paginacao'
 import Icon from '../components/Icon'
-import { useStore } from '../context/StoreContext'
-import { useAuth } from '../context/AuthContext'
 import Modal from '../components/Modal'
 import Tag from '../components/Tag'
-import { brl, fd } from '../utils/format'
-import { saldo, situacao, diasParaVencer, DIAS_VENCIMENTO } from '../utils/stock'
+import { useApi } from '../hooks/useApi'
+import { useAuth } from '../context/AuthContext'
+import { estoqueService } from '../services/estoque.service'
+import { brl, fd, hoje } from '../utils/format'
 
-function MovModal({ tipo, onClose }) {
-  const { db, registrarMov } = useStore()
-  const { user } = useAuth()
-  const ativos = db.produtos.filter((p) => p.ativo)
-  const valorPadrao = (p) => (p ? (tipo === 'E' ? p.custo : p.preco) : '')
+function MovimentoModal({ tipo, produtos, onClose, onSaved }) {
+  const [f, setF] = useState({
+    produtoId: '',
+    quantidade: '',
+    custoUnitario: '',
+    valorUnitario: '',
+    tipo: 'VENDA',
+    motivo: '',
+    lote: '',
+    validade: '',
+    dataEntrada: '',
+    observacao: ''
+  })
 
-  const [pid, setPid] = useState(ativos[0]?.id)
-  const [qtd, setQtd] = useState('')
-  const [valor, setValor] = useState(valorPadrao(ativos[0]))
-  const [liberar, setLiberar] = useState(false)
   const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  const produto = db.produtos.find((p) => p.id === pid)
-  if (!produto) return null
+  const produto = produtos.find(
+    (p) => String(p.id) === String(f.produtoId)
+  )
 
-  const v = diasParaVencer(produto)
-  const exigeLiberacao = tipo === 'S' && v !== null && v <= DIAS_VENCIMENTO
-  const podeLiberar = ['admin', 'gerente'].includes(user.perfil)
+  const set = (k) => (e) =>
+    setF((x) => ({ ...x, [k]: e.target.value }))
 
-  function trocar(e) {
-    const id = Number(e.target.value)
-    setPid(id)
-    setValor(valorPadrao(db.produtos.find((p) => p.id === id)))
-    setLiberar(false)
-  }
+  async function salvar() {
+    setEnviando(true)
+    setErro('')
 
-  function salvar() {
-    const e = registrarMov({
-      tipo,
-      produto,
-      qtd: Number(qtd),
-      valor: Number(valor),
-      actorId: user.id,
-      liberar,
-    })
+    try {
+      const body = Object.fromEntries(
+        Object.entries({
+          ...f,
+          produtoId: Number(f.produtoId),
+          valorUnitario: f.valorUnitario || undefined
+        }).filter(([, v]) => v !== '' && v !== undefined)
+      )
 
-    if (e) setErro(e)
-    else onClose()
+      if (tipo === 'E') {
+        delete body.valorUnitario
+        delete body.tipo
+        delete body.motivo
+
+        await estoqueService.registrarEntrada(body)
+      } else {
+        delete body.custoUnitario
+        delete body.lote
+        delete body.validade
+        delete body.dataEntrada
+        delete body.observacao
+
+        await estoqueService.registrarSaida(body)
+      }
+
+      await onSaved()
+      onClose()
+    } catch (e) {
+      setErro(e.message || 'Não foi possível registrar a movimentação.')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
@@ -56,16 +78,21 @@ function MovModal({ tipo, onClose }) {
       titulo={tipo === 'E' ? 'Registrar entrada' : 'Registrar saída'}
       onClose={onClose}
       onSave={salvar}
-      salvarLabel="Registrar"
+      salvarLabel={enviando ? 'Salvando…' : 'Registrar'}
       erro={erro}
     >
       <label>Produto</label>
-      <select value={pid} onChange={trocar}>
-        {ativos.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.nome} (saldo {saldo(db.movs, p.id)})
-          </option>
-        ))}
+
+      <select value={f.produtoId} onChange={set('produtoId')}>
+        <option value="">Selecione</option>
+
+        {produtos
+          .filter((p) => p.ativo)
+          .map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.codigo} · {p.nome} (saldo {p.estoqueAtual})
+            </option>
+          ))}
       </select>
 
       <div className="row">
@@ -73,222 +100,504 @@ function MovModal({ tipo, onClose }) {
           <label>Quantidade</label>
           <input
             type="number"
-            min="0.01"
-            step="any"
-            value={qtd}
-            onChange={(e) => setQtd(e.target.value)}
+            min="0.001"
+            step="0.001"
+            value={f.quantidade}
+            onChange={set('quantidade')}
           />
         </div>
 
-        <div>
-          <label>{tipo === 'E' ? 'Custo unitário' : 'Valor unitário'}</label>
+        {tipo === 'E' ? (
+          <div>
+            <label>Custo unitário</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={f.custoUnitario}
+              onChange={set('custoUnitario')}
+            />
+          </div>
+        ) : (
+          <div>
+            <label>Tipo</label>
+            <select value={f.tipo} onChange={set('tipo')}>
+              <option value="VENDA">Venda</option>
+              <option value="DESCARTE">Descarte</option>
+              <option value="PERDA">Perda</option>
+              <option value="DEVOLUCAO">Devolução</option>
+            </select>
+          </div>
+        )}
+      </div>
+
+      {tipo === 'S' && f.tipo === 'VENDA' && (
+        <label>
+          Valor unitário
           <input
             type="number"
             min="0"
             step="0.01"
-            value={valor}
-            onChange={(e) => setValor(e.target.value)}
+            placeholder={produto?.precoVenda || '0.00'}
+            value={f.valorUnitario}
+            onChange={set('valorUnitario')}
           />
-        </div>
-      </div>
+        </label>
+      )}
 
-      {exigeLiberacao && (
-        <div className="card" style={{ marginTop: 12, borderColor: 'var(--warn)' }}>
-          <b>⚠ Produto {v < 0 ? 'vencido' : `vence em ${v} dias`}</b>
-          <br />
-          <span className="mut">A saída exige liberação do gerente.</span>
+      {tipo === 'S' && f.tipo !== 'VENDA' && (
+        <label>
+          Motivo (mínimo 5 caracteres)
+          <input
+            maxLength={255}
+            value={f.motivo}
+            onChange={set('motivo')}
+          />
+        </label>
+      )}
 
-          {podeLiberar ? (
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
-              <input
-                type="checkbox"
-                style={{ width: 'auto' }}
-                checked={liberar}
-                onChange={(e) => setLiberar(e.target.checked)}
-              />
-              Libero esta saída (autorização de {user.nome})
-            </label>
-          ) : (
-            <p className="err">Seu perfil não pode liberar. Peça ao gerente.</p>
+      {tipo === 'E' && (
+        <>
+          {produto?.controlaValidade && (
+            <div className="row">
+              <div>
+                <label>Lote</label>
+                <input
+                  maxLength={50}
+                  value={f.lote}
+                  onChange={set('lote')}
+                />
+              </div>
+
+              <div>
+                <label>Validade</label>
+                <input
+                  type="date"
+                  value={f.validade}
+                  onChange={set('validade')}
+                />
+              </div>
+            </div>
           )}
-        </div>
+
+          <div className="row">
+            <div>
+              <label>Data da entrada (opcional)</label>
+              <input
+                type="date"
+                value={f.dataEntrada}
+                onChange={set('dataEntrada')}
+              />
+            </div>
+
+            <div>
+              <label>Observação</label>
+              <input
+                maxLength={255}
+                value={f.observacao}
+                onChange={set('observacao')}
+              />
+            </div>
+          </div>
+        </>
       )}
     </Modal>
   )
 }
 
 export default function Estoque() {
-  const { db } = useStore()
   const { user } = useAuth()
-  const [sp] = useSearchParams()
-  const [q, setQ] = useState('')
-  const [aba, setAba] = useState('todos')
+  const [sp, setSp] = useSearchParams()
+
+  const [aba, setAba] = useState('saldos')
+  const [pagina, setPagina] = useState(1)
+  const [busca, setBusca] = useState('')
 
   const [modal, setModal] = useState(
-    ['E', 'S'].includes(sp.get('novo')) && user.perfil !== 'financeiro'
-      ? sp.get('novo')
-      : null
+    sp.get('novo') ? { tipo: sp.get('novo') } : null
   )
 
-  const podeMovimentar = user.perfil !== 'financeiro'
+  const [erroAcao, setErroAcao] = useState('')
 
-  const nome = (id) => db.produtos.find((p) => p.id === id)?.nome || '?'
-  const termo = q.toLowerCase()
+  const podeOperar = user.perfil !== 'FINANCEIRO'
 
-  const linhas = db.produtos
-    .filter((p) => p.ativo && (p.nome + p.codigo + p.cat).toLowerCase().includes(termo))
-    .map((p) => {
-      const s = saldo(db.movs, p.id)
-      return {
-        p,
-        s,
-        sit: situacao(p, s),
-        v: diasParaVencer(p),
-      }
-    })
+  const {
+    dados: saldos,
+    carregando: carregandoSaldos,
+    erro: erroSaldos,
+    recarregar: recarregarSaldos
+  } = useApi(
+    () =>
+      estoqueService.saldos({
+        busca: busca || undefined,
+        pagina,
+        limite: 25
+      }),
+    [busca, pagina]
+  )
 
-  const grupos = {
-    todos: linhas,
-    minimo: linhas.filter((l) => l.s <= l.p.min),
-    vencendo: linhas.filter((l) => l.v !== null && l.v <= DIAS_VENCIMENTO),
+  const { dados: produtos = [] } = useApi(
+    () => estoqueService.saldos({ pagina: 1, limite: 200 }),
+    []
+  )
+
+  const {
+    dados: historico,
+    carregando: carregandoHistorico,
+    erro: erroHistorico,
+    recarregar: recarregarHistorico
+  } = useApi(
+    () => estoqueService.movimentacoes({ pagina, limite: 25 }),
+    [pagina, aba]
+  )
+
+  const { dados: dadosVencimentos } = useApi(
+    () => estoqueService.vencimentos(),
+    []
+  )
+
+  const vencimentos = dadosVencimentos || []
+
+  useEffect(() => {
+    setPagina(1)
+  }, [busca, aba])
+
+  const resultado = aba === 'saldos' ? saldos : historico
+
+  const pg = resultado?.paginacao || {
+    pagina: 1,
+    total: 0,
+    totalPaginas: 1
   }
 
-  const hist = [...db.movs]
-    .reverse()
-    .filter((m) => nome(m.pid).toLowerCase().includes(termo))
+  async function atualizar() {
+    await Promise.all([
+      recarregarSaldos(),
+      recarregarHistorico()
+    ])
+  }
 
-  const lista = aba === 'historico' ? hist : grupos[aba]
-  const pg = usePaginacao(lista)
+  async function processar(acao, id, payload) {
+    setErroAcao('')
 
-  const abas = [
-    { id: 'todos', label: 'Posição atual', n: grupos.todos.length },
-    { id: 'minimo', label: 'Abaixo do mínimo', n: grupos.minimo.length },
-    { id: 'vencendo', label: 'Vencendo', n: grupos.vencendo.length },
-    { id: 'historico', label: 'Histórico de movimentações', n: hist.length },
-  ]
+    try {
+      if (acao === 'autorizar') {
+        await estoqueService.autorizarSaida(id)
+      }
+
+      if (acao === 'estornarEntrada') {
+        await estoqueService.estornarEntrada(id, payload)
+      }
+
+      if (acao === 'estornarSaida') {
+        await estoqueService.estornarSaida(id, payload)
+      }
+
+      await atualizar()
+    } catch (e) {
+      setErroAcao(e.message)
+    }
+  }
+
+  async function autorizar(saida) {
+    await processar('autorizar', saida.id)
+  }
+
+  async function estornar(tipo, item) {
+    const justificativa = window.prompt(
+      'Informe a justificativa do estorno (mínimo 10 caracteres):'
+    )
+
+    if (!justificativa) return
+
+    await processar(
+      tipo === 'ENTRADA' ? 'estornarEntrada' : 'estornarSaida',
+      item.id,
+      justificativa
+    )
+  }
+
+  async function ajustar() {
+    const produtoId = Number(
+      window.prompt('ID do produto para ajuste:')
+    )
+
+    const quantidadeContada = window.prompt(
+      'Quantidade contada:'
+    )
+
+    const justificativa = window.prompt(
+      'Justificativa (mínimo 10 caracteres):'
+    )
+
+    if (!produtoId || !quantidadeContada || !justificativa) return
+
+    try {
+      await estoqueService.ajustarInventario({
+        produtoId,
+        quantidadeContada,
+        justificativa
+      })
+
+      await atualizar()
+    } catch (e) {
+      setErroAcao(e.message)
+    }
+  }
+
+  async function recusar(saida) {
+    const motivo = window.prompt('Motivo da recusa (mínimo 5 caracteres):')
+
+    if (!motivo) return
+
+    try {
+      await estoqueService.recusarSaida(saida.id, motivo)
+      await atualizar()
+    } catch (e) {
+      setErroAcao(e.message)
+    }
+  }
 
   return (
     <>
       <PageHeader titulo="Estoque" trilha="Operação">
-        {podeMovimentar && (
+        {podeOperar && (
           <>
-            <button className="btn sec" onClick={() => setModal('S')}>
-              <Icon nome="up" size={16} /> Registrar saída
+            <button className="btn sec" onClick={ajustar}>
+              Ajuste de inventário
             </button>
 
-            <button className="btn" onClick={() => setModal('E')}>
-              <Icon nome="down" size={16} /> Registrar entrada
+            <button
+              className="btn sec"
+              onClick={() => setModal({ tipo: 'E' })}
+            >
+              <Icon nome="down" size={16} /> Entrada
+            </button>
+
+            <button
+              className="btn"
+              onClick={() => setModal({ tipo: 'S' })}
+            >
+              <Icon nome="up" size={16} /> Saída
             </button>
           </>
         )}
       </PageHeader>
 
+      {(erroSaldos || erroHistorico || erroAcao) && (
+        <div className="err" role="alert">
+          {erroSaldos || erroHistorico || erroAcao}
+        </div>
+      )}
+
       <div className="filtros card">
         <div>
-          <label>Buscar</label>
+          <label>Buscar produto</label>
           <input
-            placeholder="Produto, código ou categoria"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value)
-              pg.ir(1)
-            }}
+            placeholder="Nome ou código"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
           />
         </div>
 
-        <button className="btn sec" onClick={() => setQ('')}>
-          Limpar
-        </button>
+        <div>
+          <label>Lotes em risco</label>
+          <span className="mut">{vencimentos.length} produto(s)</span>
+        </div>
       </div>
 
       <div className="panel">
         <Abas
-          abas={abas}
+          abas={[
+            { id: 'saldos', label: 'Saldos' },
+            { id: 'movimentacoes', label: 'Movimentações' }
+          ]}
           atual={aba}
-          onChange={(a) => {
-            setAba(a)
-            pg.ir(1)
-          }}
+          onChange={setAba}
         />
 
         <div className="tw">
-          {aba === 'historico' ? (
-            <table>
-              <thead>
+          <table>
+            <thead>
+              {aba === 'saldos' ? (
                 <tr>
-                  <th>Data</th>
-                  <th>Tipo</th>
-                  <th>Produto</th>
-                  <th>Qtd</th>
-                  <th>Valor unit.</th>
-                  <th>Responsável</th>
-                  <th>Liberação</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {pg.itens.map((m) => (
-                  <tr key={m.id}>
-                    <td>{fd(m.data)}</td>
-                    <td>
-                      <Tag tipo={m.tipo === 'E' ? 'ok' : 'warn'}>
-                        {m.tipo === 'E' ? 'Entrada' : 'Saída'}
-                      </Tag>
-                    </td>
-                    <td>{nome(m.pid)}</td>
-                    <td>{m.qtd}</td>
-                    <td>{brl(m.valor)}</td>
-                    <td>{m.user}</td>
-                    <td>{m.aut || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <table>
-              <thead>
-                <tr>
+                  <th>Código</th>
                   <th>Produto</th>
                   <th>Categoria</th>
                   <th>Saldo</th>
                   <th>Mínimo</th>
-                  <th>Valor em estoque</th>
-                  <th>Validade</th>
+                  <th>Valor</th>
                   <th>Situação</th>
                 </tr>
-              </thead>
+              ) : (
+                <tr>
+                  <th>Data</th>
+                  <th>Operação</th>
+                  <th>Produto</th>
+                  <th>Quantidade</th>
+                  <th>Status</th>
+                  <th>Usuário</th>
+                  <th>Ações</th>
+                </tr>
+              )}
+            </thead>
 
-              <tbody>
-                {pg.itens.map(({ p, s, sit }) => (
+            <tbody>
+              {aba === 'saldos' &&
+                (saldos?.dados || []).map((p) => (
                   <tr key={p.id}>
+                    <td>{p.codigo}</td>
                     <td><b>{p.nome}</b></td>
-                    <td>{p.cat}</td>
-                    <td><b>{s}</b> {p.un}</td>
-                    <td>{p.min}</td>
-                    <td>{brl(s * p.custo)}</td>
-                    <td>{fd(p.val)}</td>
-                    <td><Tag tipo={sit[1]}>{sit[0]}</Tag></td>
+                    <td>{p.categoria?.nome}</td>
+                    <td>{p.estoqueAtual} {p.unidade}</td>
+                    <td>{p.estoqueMinimo}</td>
+                    <td>{brl(Number(p.valorEmEstoque))}</td>
+                    <td>
+                      <Tag
+                        tipo={
+                          p.situacao === 'OK'
+                            ? 'ok'
+                            : p.situacao === 'ZERADO'
+                              ? 'bad'
+                              : 'warn'
+                        }
+                      >
+                        {p.situacao}
+                      </Tag>
+                    </td>
                   </tr>
                 ))}
 
-                {pg.total === 0 && (
+              {aba === 'movimentacoes' &&
+                (historico?.dados || []).map((m) => {
+                  const tipo = m.tipoMovimentacao
+                  const quando = m.data || m.dataEntrada || m.dataSaida
+                  const preco = tipo === 'ENTRADA'
+                    ? m.custoUnitario
+                    : m.valorUnitario
+
+                  return (
+                    <tr key={`${tipo}-${m.id}`}>
+                      <td>{fd(quando?.slice(0, 10))}</td>
+                      <td>{tipo} · {m.tipo}</td>
+                      <td>{m.produto?.nome}</td>
+                      <td>{m.quantidade} {m.produto?.unidade}</td>
+                      <td>
+                        <Tag
+                          tipo={
+                            m.status === 'CONCLUIDA'
+                              ? 'ok'
+                              : m.status === 'PENDENTE'
+                                ? 'warn'
+                                : 'bad'
+                          }
+                        >
+                          {m.status}
+                        </Tag>
+                      </td>
+                      <td>{m.usuario?.nome}</td>
+                      <td className="acoes">
+                        {podeOperar &&
+                          m.status === 'PENDENTE' &&
+                          tipo === 'SAIDA' && (
+                            <>
+                              <button
+                                className="btn sm"
+                                onClick={() => autorizar(m)}
+                              >
+                                Autorizar
+                              </button>
+
+                              <button
+                                className="btn sec sm"
+                                onClick={() => recusar(m)}
+                              >
+                                Recusar
+                              </button>
+                            </>
+                          )}
+
+                        {podeOperar &&
+                          m.status === 'CONCLUIDA' && (
+                            <button
+                              className="btn sec sm"
+                              onClick={() => estornar(tipo, m)}
+                            >
+                              Estornar
+                            </button>
+                          )}
+                      </td>
+                    </tr>
+                  )
+                })}
+
+              {!carregandoSaldos &&
+                !carregandoHistorico &&
+                (resultado?.dados || []).length === 0 && (
                   <tr>
-                    <td colSpan={7} className="mut">Nada por aqui.</td>
+                    <td colSpan={7} className="mut">
+                      Nenhum registro encontrado.
+                    </td>
                   </tr>
                 )}
-              </tbody>
-            </table>
-          )}
+
+              {(aba === 'saldos'
+                ? carregandoSaldos
+                : carregandoHistorico) && (
+                <tr>
+                  <td colSpan={7} className="mut">
+                    Carregando…
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
 
-        <Paginacao pg={pg} />
+        <div className="pag">
+          <span>{pg.total} registros</span>
+
+          <div>
+            <button
+              className="btn sec sm"
+              disabled={pagina <= 1}
+              onClick={() => setPagina((x) => x - 1)}
+            >
+              Anterior
+            </button>
+
+            <span style={{ margin: '0 10px' }}>
+              {pg.pagina} / {Math.max(1, pg.totalPaginas)}
+            </span>
+
+            <button
+              className="btn sec sm"
+              disabled={pagina >= pg.totalPaginas}
+              onClick={() => setPagina((x) => x + 1)}
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
       </div>
 
       {modal && (
-        <MovModal
-          tipo={modal}
-          onClose={() => setModal(null)}
+        <MovimentoModal
+          tipo={modal.tipo}
+          produtos={produtos?.dados || []}
+          onClose={() => {
+            setModal(null)
+            setSp({})
+          }}
+          onSaved={atualizar}
         />
+      )}
+
+      {vencimentos.length > 0 && (
+        <p className="mut">
+          Produtos com validade vencida ou próxima:{' '}
+          {vencimentos.map((p) => p.nome).join(', ')}
+        </p>
       )}
     </>
   )

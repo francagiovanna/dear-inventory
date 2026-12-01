@@ -3,7 +3,7 @@
 // - transacao() desfaz tudo (log de desfazer) se a função lançar erro
 // - cada operação cede o controle (setImmediate) para que requisições paralelas realmente se intercalem
 // LIMITE: isto NÃO prova o comportamento do MySQL real (locks, isolamento). Para isso há o teste de integração (Etapa H).
-import { dec } from '../../src/utils/decimal.js';
+import { dec } from '../../back-end/src/utils/decimal.js';
 
 export const db = {};
 let seq;
@@ -14,6 +14,7 @@ export function reset() {
   db.entradas = [];
   db.saidas = [];
   db.alertas = [];
+  db.despesas = [];
   db.auditoria = [];
   db.config = new Map();
   db.locks = new Map();
@@ -294,6 +295,42 @@ export const alertaRepository = {
     desfazer(tx, () => db.alertas.splice(db.alertas.indexOf(a), 1));
     return a;
   },
+  async criarSeNaoExiste(data) {
+    await tick();
+    const found = db.alertas.find((a) => a.chaveDedupe === data.chaveDedupe);
+    if (found) return found;
+    const a = { id: ++seq.alerta, lido: false, criadoEm: new Date(), ...clone(data) };
+    db.alertas.push(a);
+    return a;
+  },
+  async sincronizar() { await tick(); return { produtos: clone([...db.produtos.values()]), despesas: clone(db.despesas) }; },
+  async listar({ tipos, lido, skip, take }) {
+    await tick();
+    const rows = db.alertas.filter((a) => tipos.includes(a.tipo) && (lido === undefined || a.lido === lido)).sort((a, b) => Number(a.lido) - Number(b.lido) || b.id - a.id);
+    return clone(rows.slice(skip, skip + take));
+  },
+  async contar({ tipos, lido }) { return db.alertas.filter((a) => tipos.includes(a.tipo) && (lido === undefined || a.lido === lido)).length; },
+  async buscar(id) { return clone(db.alertas.find((a) => a.id === id) ?? null); },
+  async marcarLido(id) { const a = db.alertas.find((x) => x.id === id); if (a) a.lido = true; return { count: a ? 1 : 0 }; },
+};
+
+export const relatorioRepository = {
+  async entradas() { return { total: 0, dados: [], agregados: [] }; },
+  async saidas() { return { total: 0, dados: [], agregados: [] }; },
+  async saldos({ categoriaId, pagina = 1, limite = 50 }) {
+    await tick();
+    const rows = [...db.produtos.values()].filter((p) => !categoriaId || p.categoria?.id === categoriaId);
+    const groups = new Map();
+    for (const p of rows) {
+      const c = p.categoria ?? { id: null, nome: 'Sem categoria' };
+      const x = groups.get(c.id) ?? { categoriaId: c.id, categoria: c.nome, produtos: 0, unidades: dec(0), valor: dec(0), abaixoDoMinimo: 0, zerados: 0 };
+      x.produtos++; x.unidades = x.unidades.plus(p.estoqueAtual); x.valor = x.valor.plus(dec(p.estoqueAtual).times(p.custo));
+      if (dec(p.estoqueAtual).gt(0) && dec(p.estoqueAtual).lte(p.estoqueMinimo)) x.abaixoDoMinimo++;
+      if (dec(p.estoqueAtual).lte(0)) x.zerados++;
+      groups.set(c.id, x);
+    }
+    return { total: rows.length, dados: clone(rows).slice((pagina - 1) * limite, pagina * limite), agregados: [...groups.values()] };
+  },
 };
 
 export const auditoriaRepository = {
@@ -304,6 +341,7 @@ export const auditoriaRepository = {
     desfazer(tx, () => db.auditoria.splice(db.auditoria.indexOf(r), 1));
     return r;
   },
+  async listar() { return { total: db.auditoria.length, dados: clone(db.auditoria) }; },
 };
 
 export const produtoRepository = {

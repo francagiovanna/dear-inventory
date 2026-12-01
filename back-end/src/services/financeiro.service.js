@@ -288,6 +288,7 @@ export const financeiroService = {
       fim: fimDoDia(periodo.fim),
       inicioISO: periodo.inicio,
       fimISO: periodo.fim,
+      categoria: query.categoria,
     });
 
     const despesasTotal = dec(s.despesasPagas).plus(dec(s.despesasPendentes));

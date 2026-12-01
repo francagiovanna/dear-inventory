@@ -1,8 +1,8 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import app from '../src/app.js';
-import { gerarToken } from '../src/utils/jwt.js';
-import { PERMISSOES, tiposDeAlertaDoPerfil } from '../src/config/permissoes.js';
+import app from '../back-end/src/app.js';
+import { gerarToken } from '../back-end/src/utils/jwt.js';
+import { PERMISSOES, tiposDeAlertaDoPerfil } from '../back-end/src/config/permissoes.js';
 import { db, reset, criarProduto, criarUsuario, semearEntrada } from './helpers/fakeDb.js';
 import { dataDaquiA } from './helpers/util.js';
 

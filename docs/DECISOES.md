@@ -13,3 +13,10 @@ Cada decisão está isolada em UM lugar do código, marcada com `// DECISÃO DO 
 | 7 | Alertas por perfil | ADMIN e GERENTE recebem todos; FINANCEIRO só cobrança. | `src/config/permissoes.js` (`ALERTAS_POR_PERFIL`) |
 | 8 | Categorias de despesa | Aluguel, Fornecedores, Impostos, Salários, Energia/Água/Internet, Manutenção, Outros. | `src/config/financeiro.js` (`CATEGORIAS_DESPESA`) |
 | 9 | Período do resumo | Sem datas = mês atual completo; máximo 366 dias. | `src/utils/periodo.js` |
+| 10 | Armazenamento do token JWT no front | Token em memória + `sessionStorage` (some ao fechar a aba), enviado em `Authorization: Bearer`. Não há revogação no servidor: o token vale até expirar, mas o back-end confere a cada requisição se o usuário continua ativo. | `frontend/src/services/sessao.js`. Alternativa mais segura: cookie `HttpOnly` + `SameSite` + proteção CSRF, que exige mudar o back-end (e front/API no mesmo site). **A validar com o cliente/infraestrutura.** |
+| 11 | Cadastro de usuários (RF-02/RN-05) | Sem autocadastro nem fila de solicitações: a tela `/cadastro` só orienta a procurar o administrador. Contas são criadas em Usuários (`POST /api/usuarios`, somente ADMIN). | `frontend/src/pages/Cadastro.jsx` |
+| 12 | Login | O campo é o `login` do back-end (3 a 60 caracteres, pode não ser e-mail). | `frontend/src/pages/Login.jsx` |
+| 13 | Deduplicação de alertas | Chave estável por tipo + produto/lote ou tipo + despesa. Uma condição não volta após ser marcada como lida; novo lote/validade ou novo estado de cobrança usa outra chave. | `src/repositories/alerta.repository.js`, `Alerta.chaveDedupe` |
+
+
+

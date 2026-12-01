@@ -143,7 +143,7 @@ export const financeiroRepository = {
   // RF-26 / RF-27: somas do período feitas no banco, sem Float.
   // $queryRaw só com PARÂMETROS (${...}); os textos fixos do SQL são constantes do código.
   // "inicio"/"fim" são Date (limites do dia em São Paulo); "inicioISO"/"fimISO" são "AAAA-MM-DD" para a coluna DATE.
-  async somasDoPeriodo({ inicio, fim, inicioISO, fimISO }) {
+  async somasDoPeriodo({ inicio, fim, inicioISO, fimISO, categoria }) {
     const [saidas] = await prisma.$queryRaw(Prisma.sql`
       SELECT
         COALESCE(SUM(CASE WHEN tipo = 'VENDA' THEN quantidade * valor_unitario END), 0) AS vendas,
@@ -160,7 +160,7 @@ export const financeiroRepository = {
     // Despesas do período = não canceladas, por vencimento dentro do período
     const despesas = await prisma.despesa.groupBy({
       by: ['situacao'],
-      where: { cancelada: false, vencimento: { gte: isoParaDate(inicioISO), lte: isoParaDate(fimISO) } },
+      where: { cancelada: false, ...(categoria && { categoria }), vencimento: { gte: isoParaDate(inicioISO), lte: isoParaDate(fimISO) } },
       _sum: { valor: true },
     });
     const soma = (situacao) => texto(despesas.find((d) => d.situacao === situacao)?._sum.valor);
