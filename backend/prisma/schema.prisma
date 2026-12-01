@@ -26,6 +26,12 @@ enum StatusMovimentacao {
   PENDENTE
   CONCLUIDA
   ESTORNADA
+  RECUSADA
+}
+
+enum TipoEntrada {
+  COMPRA
+  AJUSTE
 }
 
 enum TipoSaida {
@@ -54,26 +60,26 @@ enum TipoAlerta {
 // ---------------------------------------------------------------
 
 model Usuario {
-  id             Int       @id @default(autoincrement())
-  nome           String    @db.VarChar(120)
-  cargo          String    @db.VarChar(80)
-  login          String    @unique @db.VarChar(60)
-  senhaHash      String    @map("senha_hash") @db.VarChar(100) // bcrypt
-  perfil         Perfil
-  ativo          Boolean   @default(true)
-  tentativasLogin Int      @default(0) @map("tentativas_login")
-  bloqueadoAte   DateTime? @map("bloqueado_ate")
-  ultimoLogin    DateTime? @map("ultimo_login")
-  criadoEm       DateTime  @default(now()) @map("criado_em")
-  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+  id              Int       @id @default(autoincrement())
+  nome            String    @db.VarChar(120)
+  cargo           String    @db.VarChar(80)
+  login           String    @unique @db.VarChar(60)
+  senhaHash       String    @map("senha_hash") @db.VarChar(100) // bcrypt
+  perfil          Perfil
+  ativo           Boolean   @default(true)
+  tentativasLogin Int       @default(0) @map("tentativas_login")
+  bloqueadoAte    DateTime? @map("bloqueado_ate")
+  ultimoLogin     DateTime? @map("ultimo_login")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
-  entradas             Entrada[]   @relation("EntradaUsuario")
-  entradasEstornadas   Entrada[]   @relation("EntradaEstornadaPor")
-  saidas               Saida[]     @relation("SaidaUsuario")
-  saidasAutorizadas    Saida[]     @relation("SaidaAutorizadaPor")
-  saidasEstornadas     Saida[]     @relation("SaidaEstornadaPor")
-  despesas             Despesa[]
-  auditorias           Auditoria[]
+  entradas           Entrada[]   @relation("EntradaUsuario")
+  entradasEstornadas Entrada[]   @relation("EntradaEstornadaPor")
+  saidas             Saida[]     @relation("SaidaUsuario")
+  saidasAutorizadas  Saida[]     @relation("SaidaAutorizadaPor")
+  saidasEstornadas   Saida[]     @relation("SaidaEstornadaPor")
+  despesas           Despesa[]
+  auditorias         Auditoria[]
 
   @@map("usuarios")
 }
@@ -83,11 +89,11 @@ model Usuario {
 // ---------------------------------------------------------------
 
 model Categoria {
-  id        Int       @id @default(autoincrement())
-  nome      String    @unique @db.VarChar(80)
-  descricao String?   @db.VarChar(255)
-  ativa     Boolean   @default(true)
-  criadaEm  DateTime  @default(now()) @map("criada_em")
+  id        Int      @id @default(autoincrement())
+  nome      String   @unique @db.VarChar(80)
+  descricao String?  @db.VarChar(255)
+  ativa     Boolean  @default(true)
+  criadaEm  DateTime @default(now()) @map("criada_em")
 
   produtos Produto[]
 
@@ -135,7 +141,9 @@ model Entrada {
   dataEntrada   DateTime           @default(now()) @map("data_entrada")
   usuarioId     Int                @map("usuario_id")
   observacao    String?            @db.VarChar(255)
+  saldoApos     Decimal?           @map("saldo_apos") @db.Decimal(12, 3)
   status        StatusMovimentacao @default(CONCLUIDA)
+  tipo          TipoEntrada        @default(COMPRA)
 
   // estorno (RN-10): nunca apagar, apenas marcar
   estornadaEm          DateTime? @map("estornada_em")
@@ -147,34 +155,37 @@ model Entrada {
   estornadaPor Usuario? @relation("EntradaEstornadaPor", fields: [estornadaPorId], references: [id])
 
   @@index([produtoId, dataEntrada])
+  @@index([status, dataEntrada])
   @@index([validade])
   @@map("entradas")
 }
 
 model Saida {
-  id            Int                @id @default(autoincrement())
-  produtoId     Int                @map("produto_id")
-  quantidade    Decimal            @db.Decimal(12, 3)
-  valorUnitario Decimal            @map("valor_unitario") @db.Decimal(12, 2) // preço de saída
-  custoUnitario Decimal            @map("custo_unitario") @db.Decimal(12, 2) // custo no momento (base do lucro)
-  tipo          TipoSaida          @default(VENDA)
-  dataSaida     DateTime           @default(now()) @map("data_saida")
-  usuarioId     Int                @map("usuario_id")
-  autorizadaPorId Int?             @map("autorizada_por_id") // gerente (RN-03)
-  motivo        String?            @db.VarChar(255)
-  status        StatusMovimentacao @default(CONCLUIDA)
+  id              Int                @id @default(autoincrement())
+  produtoId       Int                @map("produto_id")
+  quantidade      Decimal            @db.Decimal(12, 3)
+  valorUnitario   Decimal            @map("valor_unitario") @db.Decimal(12, 2) // preço de saída
+  custoUnitario   Decimal            @map("custo_unitario") @db.Decimal(12, 2) // custo no momento (base do lucro)
+  tipo            TipoSaida          @default(VENDA)
+  dataSaida       DateTime           @default(now()) @map("data_saida")
+  usuarioId       Int                @map("usuario_id")
+  autorizadaPorId Int?               @map("autorizada_por_id") // gerente (RN-03)
+  motivo          String?            @db.VarChar(255)
+  saldoApos       Decimal?           @map("saldo_apos") @db.Decimal(12, 3)
+  status          StatusMovimentacao @default(CONCLUIDA)
 
   estornadaEm          DateTime? @map("estornada_em")
   estornadaPorId       Int?      @map("estornada_por_id")
   justificativaEstorno String?   @map("justificativa_estorno") @db.VarChar(255)
 
-  produto        Produto  @relation(fields: [produtoId], references: [id])
-  usuario        Usuario  @relation("SaidaUsuario", fields: [usuarioId], references: [id])
-  autorizadaPor  Usuario? @relation("SaidaAutorizadaPor", fields: [autorizadaPorId], references: [id])
-  estornadaPor   Usuario? @relation("SaidaEstornadaPor", fields: [estornadaPorId], references: [id])
+  produto       Produto  @relation(fields: [produtoId], references: [id])
+  usuario       Usuario  @relation("SaidaUsuario", fields: [usuarioId], references: [id])
+  autorizadaPor Usuario? @relation("SaidaAutorizadaPor", fields: [autorizadaPorId], references: [id])
+  estornadaPor  Usuario? @relation("SaidaEstornadaPor", fields: [estornadaPorId], references: [id])
 
   @@index([produtoId, dataSaida])
   @@index([dataSaida])
+  @@index([status, dataSaida])
   @@map("saidas")
 }
 
@@ -183,20 +194,25 @@ model Saida {
 // ---------------------------------------------------------------
 
 model Despesa {
-  id             Int             @id @default(autoincrement())
-  descricao      String          @db.VarChar(150)
-  categoria      String?         @db.VarChar(60) // aluguel, fornecedores, impostos...
-  valor          Decimal         @db.Decimal(12, 2)
-  dataLancamento DateTime        @default(now()) @map("data_lancamento")
-  vencimento     DateTime        @db.Date
-  situacao       SituacaoDespesa @default(PENDENTE)
-  dataPagamento  DateTime?       @map("data_pagamento")
-  usuarioId      Int             @map("usuario_id")
+  id                        Int             @id @default(autoincrement())
+  descricao                 String          @db.VarChar(150)
+  categoria                 String?         @db.VarChar(60) // aluguel, fornecedores, impostos...
+  valor                     Decimal         @db.Decimal(12, 2)
+  dataLancamento            DateTime        @default(now()) @map("data_lancamento")
+  vencimento                DateTime        @db.Date
+  situacao                  SituacaoDespesa @default(PENDENTE)
+  dataPagamento             DateTime?       @map("data_pagamento")
+  cancelada                 Boolean         @default(false)
+  canceladaEm               DateTime?       @map("cancelada_em")
+  justificativaCancelamento String?         @map("justificativa_cancelamento") @db.VarChar(255)
+  observacao                String?         @db.VarChar(255)
+  usuarioId                 Int             @map("usuario_id")
 
   usuario Usuario  @relation(fields: [usuarioId], references: [id])
   alertas Alerta[]
 
   @@index([vencimento, situacao])
+  @@index([cancelada, situacao, vencimento])
   @@map("despesas")
 }
 
@@ -205,18 +221,21 @@ model Despesa {
 // ---------------------------------------------------------------
 
 model Alerta {
-  id        Int        @id @default(autoincrement())
-  tipo      TipoAlerta
-  mensagem  String     @db.VarChar(255)
-  produtoId Int?       @map("produto_id")
-  despesaId Int?       @map("despesa_id")
-  lido      Boolean    @default(false)
-  criadoEm  DateTime   @default(now()) @map("criado_em")
+  id          Int        @id @default(autoincrement())
+  tipo        TipoAlerta
+  mensagem    String     @db.VarChar(255)
+  produtoId   Int?       @map("produto_id")
+  despesaId   Int?       @map("despesa_id")
+  lido        Boolean    @default(false)
+  criadoEm    DateTime   @default(now()) @map("criado_em")
+  chaveDedupe String?    @unique @map("chave_dedupe") @db.VarChar(180)
 
   produto Produto? @relation(fields: [produtoId], references: [id])
   despesa Despesa? @relation(fields: [despesaId], references: [id])
 
   @@index([lido, criadoEm])
+  @@index([tipo, produtoId, lido])
+  @@index([tipo, despesaId, lido])
   @@map("alertas")
 }
 
@@ -225,14 +244,14 @@ model Alerta {
 // ---------------------------------------------------------------
 
 model Auditoria {
-  id        Int      @id @default(autoincrement())
-  usuarioId Int?     @map("usuario_id")
-  acao      String   @db.VarChar(60) // LOGIN, CRIAR_ENTRADA, CRIAR_SAIDA, AUTORIZAR_SAIDA, ESTORNO...
-  entidade  String   @db.VarChar(60)
-  entidadeId Int?    @map("entidade_id")
-  detalhes  Json?
-  ip        String?  @db.VarChar(45)
-  criadoEm  DateTime @default(now()) @map("criado_em")
+  id         Int      @id @default(autoincrement())
+  usuarioId  Int?     @map("usuario_id")
+  acao       String   @db.VarChar(60) // LOGIN, CRIAR_ENTRADA, CRIAR_SAIDA, AUTORIZAR_SAIDA, ESTORNO...
+  entidade   String   @db.VarChar(60)
+  entidadeId Int?     @map("entidade_id")
+  detalhes   Json?
+  ip         String?  @db.VarChar(45)
+  criadoEm   DateTime @default(now()) @map("criado_em")
 
   usuario Usuario? @relation(fields: [usuarioId], references: [id])
 

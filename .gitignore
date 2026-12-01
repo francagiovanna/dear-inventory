@@ -1,0 +1,19 @@
+# Dependências e builds locais
+node_modules/
+**/node_modules/
+dist/
+coverage/
+.vite/
+
+# Segredos locais (mantenha apenas os arquivos .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs e arquivos de editor
+*.log
+npm-debug.log*
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

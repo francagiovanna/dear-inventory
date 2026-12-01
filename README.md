@@ -1,186 +1,102 @@
 # DEAR Inventory
 
-Sistema web de controle de estoque em tempo real, com entradas, saídas, controle de validade, financeiro, alertas e relatórios. Projeto SENAI-SC.
+Sistema web para controle de produtos, estoque, validade, despesas e relatórios. O frontend React consulta a API Node.js; os dados operacionais são gravados no MySQL.
 
-## Tecnologias
+## Requisitos
 
-| Camada   | Stack                                                                  |
-| -------- | ---------------------------------------------------------------------- |
-| Backend  | Node.js, Express 5, Prisma ORM, MySQL, JWT, bcrypt, Zod, Helmet, CORS  |
-| Frontend | React 18, React Router 6, Vite                                         |
+- Node.js 20 ou superior e npm.
+- MySQL 8 em execução.
+- Windows PowerShell (os comandos abaixo usam PowerShell; no macOS/Linux, use `cp .env.example .env` no lugar de `Copy-Item`).
 
-## Estrutura do projeto
+## 1. Crie o banco de dados
 
-```
-dear-inventory/
-├── backend/
-│   ├── prisma/          # schema.prisma e seed.js
-│   ├── src/
-│   │   ├── config/      # env e conexão com o Prisma
-│   │   ├── controllers/
-│   │   ├── services/
-│   │   ├── repositories/
-│   │   ├── routes/
-│   │   ├── middlewares/ # auth, authorize, validate, errorHandler
-│   │   ├── validators/  # schemas Zod
-│   │   └── utils/
-│   └── .env.example
-├── frontend/
-│   └── src/             # páginas, componentes, contextos
-├── document/
-├── LICENSE
-└── README.md
-```
-
-## Pré-requisitos
-
-- Node.js 18 ou superior
-- MySQL 8 (ou 5.7.8+) rodando localmente
-- npm
-
-## Como rodar
-
-### 1. Clonar o repositório
-
-```bash
-git clone <url-do-repositorio>
-cd dear-inventory
-```
-
-### 2. Backend
-
-```bash
-cd backend
-npm install
-cp .env.example .env      # no Windows (cmd): copy .env.example .env
-```
-
-Abra o `.env` e preencha ao menos `DATABASE_URL` e `JWT_SECRET`.
-
-Crie o banco no MySQL:
+No MySQL Workbench ou no console MySQL, crie um banco vazio:
 
 ```sql
-CREATE DATABASE dear_inventory;
+CREATE DATABASE dear_inventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-Crie as tabelas e popule os dados iniciais:
+## 2. Configure e inicie o backend
 
-```bash
-npx prisma migrate dev --name init
+Abra um terminal na pasta principal do projeto:
+
+```powershell
+cd .\back-end
+Copy-Item .env.example .env
+notepad .env
 ```
 
-O `migrate dev` também roda o seed automaticamente. Para rodar o seed isoladamente: `npx prisma db seed`.
+No `back-end/.env`, configure:
 
-Suba a API:
+- `DATABASE_URL`: usuário, senha, endereço, porta e banco MySQL. Exemplo: `mysql://root:SUA_SENHA@localhost:3306/dear_inventory`.
+- `JWT_SECRET`: segredo aleatório para assinar os tokens.
+- `SEED_ADMIN_SENHA`: senha inicial que você usará com o login `admin`.
+- `SEED_DEMO_SENHA`: senha das contas demonstrativas `gerente.demo` e `financeiro.demo`.
 
-```bash
+Para gerar um `JWT_SECRET` no PowerShell:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Se a senha do MySQL contiver caracteres reservados em URL, como `@`, `#` ou `:`, codifique-os (`%40`, `%23` e `%3A`, respectivamente). Não compartilhe nem versione o arquivo `.env`.
+
+Depois, instale as dependências, crie as tabelas e os dados de demonstração e inicie a API:
+
+```powershell
+npm install
+npx prisma generate
+npx prisma migrate dev
+npx prisma db seed
 npm run dev
 ```
 
-A API fica em `http://localhost:3333/api`. Para conferir se está no ar, acesse `/api/health`.
+Deixe esse terminal aberto. A API ficará em `http://localhost:3333/api`. Para conferir se está ativa, abra `http://localhost:3333/api/health`. Abrir apenas `http://localhost:3333/api` pode mostrar 404; essa rota raiz não é uma página do sistema.
 
-### 3. Frontend
+## 3. Configure e inicie o frontend
 
-Em outro terminal:
+Abra um **segundo terminal** na pasta principal do projeto:
 
-```bash
-cd frontend
+```powershell
+cd .\frontend
+Copy-Item .env.example .env
 npm install
 npm run dev
 ```
 
-O frontend fica em `http://localhost:5173`.
+O Vite mostrará o endereço do frontend, normalmente `http://localhost:5173`. Abra esse endereço no navegador. O `frontend/.env` deve apontar para a API:
 
-> **Status atual:** o frontend ainda usa dados locais (`src/data/seed.js`) e não está integrado à API. A integração é uma das próximas etapas.
-
-## Variáveis de ambiente (backend)
-
-| Variável           | Obrigatória | Padrão                  | Descrição                                           |
-| ------------------ | :---------: | ----------------------- | --------------------------------------------------- |
-| `DATABASE_URL`     |     Sim     | n/d                     | URL de conexão MySQL                                |
-| `JWT_SECRET`       |     Sim     | n/d                     | Segredo dos tokens JWT (mín. 32 caracteres em produção) |
-| `PORT`             |     Não     | `3333`                  | Porta da API                                        |
-| `NODE_ENV`         |     Não     | `development`           | Ambiente de execução                                |
-| `JWT_EXPIRES_IN`   |     Não     | `8h`                    | Validade do token                                   |
-| `BCRYPT_ROUNDS`    |     Não     | `12`                    | Custo do hash de senha                              |
-| `CORS_ORIGIN`      |     Não     | `http://localhost:5173` | Origem permitida (URL do frontend)                  |
-| `SEED_ADMIN_SENHA` |     Não     | `Admin@123`             | Senha do admin criado pelo seed                     |
-
-## Acesso inicial
-
-O seed cria o usuário administrador:
-
-- **Login:** `admin`
-- **Senha:** valor de `SEED_ADMIN_SENHA` (padrão `Admin@123`)
-
-Troque a senha no primeiro acesso.
-
-## Perfis de usuário
-
-| Perfil       | Descrição                                       |
-| ------------ | ----------------------------------------------- |
-| `ADMIN`      | Gerencia usuários e tem acesso total            |
-| `GERENTE`    | Operação de estoque e autorização de saídas     |
-| `FINANCEIRO` | Despesas, contas a pagar e relatórios financeiros |
-
-Usuários só podem ser criados pelo `ADMIN`. Após 5 tentativas de login incorretas, a conta é bloqueada por 15 minutos.
-
-## Endpoints da API
-
-Base: `/api`
-
-| Método | Rota                  | Acesso | Descrição                    |
-| ------ | --------------------- | ------ | ---------------------------- |
-| GET    | `/health`             | Público | Verifica API e banco         |
-| POST   | `/auth/login`         | Público | Login                        |
-| GET    | `/auth/me`            | Logado | Dados do usuário autenticado |
-| PATCH  | `/auth/senha`         | Logado | Troca a própria senha        |
-| GET    | `/usuarios`           | ADMIN  | Lista usuários               |
-| POST   | `/usuarios`           | ADMIN  | Cria usuário                 |
-| GET    | `/usuarios/:id`       | ADMIN  | Busca usuário                |
-| PATCH  | `/usuarios/:id`       | ADMIN  | Atualiza usuário             |
-| PATCH  | `/usuarios/:id/senha` | ADMIN  | Redefine senha               |
-
-Rotas de categorias, produtos, estoque, financeiro, relatórios e alertas serão adicionadas nas próximas etapas.
-
-## Modelo de dados
-
-Tabelas: `usuarios`, `categorias`, `produtos`, `entradas`, `saidas`, `despesas`, `alertas`, `auditoria` e `configuracoes`. Movimentações nunca são apagadas, apenas estornadas.
-
-Para visualizar os dados no navegador:
-
-```bash
-cd backend
-npx prisma studio
+```env
+VITE_API_URL=http://localhost:3333/api
 ```
 
-## Scripts
+O backend já vem configurado para aceitar `http://localhost:5173` em `CORS_ORIGIN`. Se o Vite usar outra porta, ajuste `CORS_ORIGIN` no `back-end/.env` e reinicie a API.
 
-**Backend** (`backend/`)
+## 4. Acesse e confira a integração
 
-| Comando                    | Descrição                          |
-| -------------------------- | ---------------------------------- |
-| `npm run dev`              | API com recarga automática (nodemon) |
-| `npm start`                | API em modo produção               |
-| `npx prisma migrate dev`   | Aplica migrations                  |
-| `npx prisma db seed`       | Roda o seed                        |
-| `npx prisma studio`        | Interface visual do banco          |
+Use as credenciais definidas no `back-end/.env`:
 
-**Frontend** (`frontend/`)
+- Login `admin`; senha igual a `SEED_ADMIN_SENHA`.
+- Logins `gerente.demo` e `financeiro.demo`; senha igual a `SEED_DEMO_SENHA`.
 
-| Comando           | Descrição                |
-| ----------------- | ------------------------ |
-| `npm run dev`     | Servidor de desenvolvimento |
-| `npm run build`   | Build de produção        |
-| `npm run preview` | Pré-visualiza o build    |
+Os dados iniciais de produtos, movimentos e despesas são exemplos inseridos pelo seed no MySQL. Eles são fictícios, mas são consultados pelo frontend através da API.
+
+Para verificar as chamadas, abra as ferramentas do navegador (F12), selecione **Network/Rede → Fetch/XHR** e atualize a página. Chamadas como `/api/me`, `/api/produtos`, `/api/estoque` e `/api/painel/resumo` devem aparecer. `200` indica resposta normal; `304` indica que o navegador reutilizou uma resposta sem alterações.
 
 ## Problemas comuns
 
-- **`Variável de ambiente ausente no .env`**: o `.env` não está em `backend/` ou falta `DATABASE_URL`/`JWT_SECRET`.
-- **`Can't reach database server`**: MySQL parado, ou host/porta errados na `DATABASE_URL`.
-- **`Access denied for user`**: usuário ou senha incorretos. Se a senha tiver `@`, escreva `%40`.
-- **`Unknown database`**: crie o banco com `CREATE DATABASE dear_inventory;`.
+- **Prisma P1000:** confira usuário e senha do MySQL em `DATABASE_URL` e confirme que o servidor MySQL está ligado.
+- **Login não funciona:** confira `SEED_ADMIN_SENHA` no `.env`. O seed não altera a senha de uma conta que já existe; alterar a variável e rodar o seed novamente não redefine uma senha existente.
+- **Tela branca ou erro no console:** atualize o frontend para a versão deste pacote e confira o primeiro erro vermelho no Console do navegador.
+- **CORS:** confira se `CORS_ORIGIN` contém o endereço exato mostrado pelo Vite.
 
-## Licença
+Para encerrar cada servidor, volte ao terminal correspondente e pressione `Ctrl+C`.
 
-Veja o arquivo [LICENSE](LICENSE).
+## Pastas
+
+- `back-end/`: API Express, Prisma, migrações e seed.
+- `frontend/`: interface React + Vite.
+- `docs/API.md`: contrato dos endpoints.
+- `docs/DECISOES.md`: decisões e pendências do projeto.
+
+Os READMEs de `back-end/` e `frontend/` contêm detalhes específicos de cada parte.

@@ -64,12 +64,15 @@ CREATE TABLE `entradas` (
     `data_entrada` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `usuario_id` INTEGER NOT NULL,
     `observacao` VARCHAR(255) NULL,
-    `status` ENUM('PENDENTE', 'CONCLUIDA', 'ESTORNADA') NOT NULL DEFAULT 'CONCLUIDA',
+    `saldo_apos` DECIMAL(12, 3) NULL,
+    `status` ENUM('PENDENTE', 'CONCLUIDA', 'ESTORNADA', 'RECUSADA') NOT NULL DEFAULT 'CONCLUIDA',
+    `tipo` ENUM('COMPRA', 'AJUSTE') NOT NULL DEFAULT 'COMPRA',
     `estornada_em` DATETIME(3) NULL,
     `estornada_por_id` INTEGER NULL,
     `justificativa_estorno` VARCHAR(255) NULL,
 
     INDEX `entradas_produto_id_data_entrada_idx`(`produto_id`, `data_entrada`),
+    INDEX `entradas_status_data_entrada_idx`(`status`, `data_entrada`),
     INDEX `entradas_validade_idx`(`validade`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -86,13 +89,15 @@ CREATE TABLE `saidas` (
     `usuario_id` INTEGER NOT NULL,
     `autorizada_por_id` INTEGER NULL,
     `motivo` VARCHAR(255) NULL,
-    `status` ENUM('PENDENTE', 'CONCLUIDA', 'ESTORNADA') NOT NULL DEFAULT 'CONCLUIDA',
+    `saldo_apos` DECIMAL(12, 3) NULL,
+    `status` ENUM('PENDENTE', 'CONCLUIDA', 'ESTORNADA', 'RECUSADA') NOT NULL DEFAULT 'CONCLUIDA',
     `estornada_em` DATETIME(3) NULL,
     `estornada_por_id` INTEGER NULL,
     `justificativa_estorno` VARCHAR(255) NULL,
 
     INDEX `saidas_produto_id_data_saida_idx`(`produto_id`, `data_saida`),
     INDEX `saidas_data_saida_idx`(`data_saida`),
+    INDEX `saidas_status_data_saida_idx`(`status`, `data_saida`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -106,9 +111,14 @@ CREATE TABLE `despesas` (
     `vencimento` DATE NOT NULL,
     `situacao` ENUM('PENDENTE', 'PAGA') NOT NULL DEFAULT 'PENDENTE',
     `data_pagamento` DATETIME(3) NULL,
+    `cancelada` BOOLEAN NOT NULL DEFAULT false,
+    `cancelada_em` DATETIME(3) NULL,
+    `justificativa_cancelamento` VARCHAR(255) NULL,
+    `observacao` VARCHAR(255) NULL,
     `usuario_id` INTEGER NOT NULL,
 
     INDEX `despesas_vencimento_situacao_idx`(`vencimento`, `situacao`),
+    INDEX `despesas_cancelada_situacao_vencimento_idx`(`cancelada`, `situacao`, `vencimento`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -121,8 +131,12 @@ CREATE TABLE `alertas` (
     `despesa_id` INTEGER NULL,
     `lido` BOOLEAN NOT NULL DEFAULT false,
     `criado_em` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `chave_dedupe` VARCHAR(180) NULL,
 
+    UNIQUE INDEX `alertas_chave_dedupe_key`(`chave_dedupe`),
     INDEX `alertas_lido_criado_em_idx`(`lido`, `criado_em`),
+    INDEX `alertas_tipo_produto_id_lido_idx`(`tipo`, `produto_id`, `lido`),
+    INDEX `alertas_tipo_despesa_id_lido_idx`(`tipo`, `despesa_id`, `lido`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -185,3 +199,4 @@ ALTER TABLE `alertas` ADD CONSTRAINT `alertas_despesa_id_fkey` FOREIGN KEY (`des
 
 -- AddForeignKey
 ALTER TABLE `auditoria` ADD CONSTRAINT `auditoria_usuario_id_fkey` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
