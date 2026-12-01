@@ -3,7 +3,7 @@
 // - transacao() desfaz tudo (log de desfazer) se a função lançar erro
 // - cada operação cede o controle (setImmediate) para que requisições paralelas realmente se intercalem
 // LIMITE: isto NÃO prova o comportamento do MySQL real (locks, isolamento). Para isso há o teste de integração (Etapa H).
-import { dec } from '../../back-end/src/utils/decimal.js';
+import { dec } from '../../backend/src/utils/decimal.js';
 
 export const db = {};
 let seq;

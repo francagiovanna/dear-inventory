@@ -1,8 +1,8 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import app from '../back-end/src/app.js';
-import { gerarToken } from '../back-end/src/utils/jwt.js';
-import { alertaService } from '../back-end/src/services/alerta.service.js';
+import app from '../backend/src/app.js';
+import { gerarToken } from '../backend/src/utils/jwt.js';
+import { alertaService } from '../backend/src/services/alerta.service.js';
 import { db, reset, criarProduto, criarUsuario } from './helpers/fakeDb.js';
 
 let usuarios;

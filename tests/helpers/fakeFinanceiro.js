@@ -1,8 +1,8 @@
 // Banco falso do financeiro (mesma interface do financeiro.repository). Usa o "db" do fakeDb para usuários,
 // configurações, entradas e saídas. LIMITE: as somas do resumo são calculadas em JavaScript aqui; o SQL real
 // ($queryRaw) só pode ser validado contra MySQL (teste de integração da Etapa H).
-import { dateParaISO, isoParaDate } from '../../back-end/src/utils/dates.js';
-import { dec } from '../../back-end/src/utils/decimal.js';
+import { dateParaISO, isoParaDate } from '../../backend/src/utils/dates.js';
+import { dec } from '../../backend/src/utils/decimal.js';
 import { db } from './fakeDb.js';
 
 export const despesas = [];

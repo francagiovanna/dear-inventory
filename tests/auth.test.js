@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authService } from '../back-end/src/services/auth.service.js';
-import { usuarioRepository } from '../back-end/src/repositories/usuario.repository.js';
-import { gerarHash } from '../back-end/src/utils/hash.js';
-import { CODIGOS } from '../back-end/src/errors/codigos.js';
+import { authService } from '../backend/src/services/auth.service.js';
+import { usuarioRepository } from '../backend/src/repositories/usuario.repository.js';
+import { gerarHash } from '../backend/src/utils/hash.js';
+import { CODIGOS } from '../backend/src/errors/codigos.js';
 import { db, reset, criarUsuario } from './helpers/fakeDb.js';
 import { erroDe } from './helpers/util.js';
 
