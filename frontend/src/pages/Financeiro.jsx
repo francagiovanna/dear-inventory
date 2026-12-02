@@ -1,15 +1,15 @@
-
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import Abas from '../components/Abas'
+import Campo from '../components/Campo'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import Tag from '../components/Tag'
 import { financeiroService } from '../services/financeiro.service'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../context/AuthContext'
-import { brl, diffDias, fd, hoje } from '../utils/format'
+import { brl, dataValida, diffDias, fd, hoje } from '../utils/format'
 
 function DespesaModal({ categorias, onClose, onSaved }) {
   const [f, setF] = useState({
@@ -23,13 +23,17 @@ function DespesaModal({ categorias, onClose, onSaved }) {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
 
-  const set = (k) => (e) =>
-    setF((x) => ({ ...x, [k]: e.target.value }))
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
 
   async function salvar() {
-    setEnviando(true)
+    if (enviando) return
     setErro('')
 
+    if (!f.descricao.trim()) return setErro('Informe a descrição.')
+    if (!(Number(f.valor) > 0)) return setErro('Informe um valor maior que zero.')
+    if (!dataValida(f.vencimento)) return setErro('Data de vencimento inválida.')
+
+    setEnviando(true)
     try {
       await financeiroService.criarDespesa(f)
       await onSaved()
@@ -49,48 +53,33 @@ function DespesaModal({ categorias, onClose, onSaved }) {
       salvarLabel={enviando ? 'Salvando…' : 'Salvar'}
       erro={erro}
     >
-      <label>Descrição</label>
-      <input
-        maxLength={150}
-        value={f.descricao}
-        onChange={set('descricao')}
-      />
+      <Campo label="Descrição">
+        {(id) => <input id={id} maxLength={150} value={f.descricao} onChange={set('descricao')} />}
+      </Campo>
 
-      <label>Categoria</label>
-      <select value={f.categoria} onChange={set('categoria')}>
-        {categorias.map((c) => (
-          <option key={c}>{c}</option>
-        ))}
-      </select>
+      <Campo label="Categoria">
+        {(id) => (
+          <select id={id} value={f.categoria} onChange={set('categoria')}>
+            {categorias.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        )}
+      </Campo>
 
       <div className="row">
-        <div>
-          <label>Valor</label>
-          <input
-            type="number"
-            min="0.01"
-            step="0.01"
-            value={f.valor}
-            onChange={set('valor')}
-          />
-        </div>
+        <Campo label="Valor">
+          {(id) => (
+            <input id={id} type="number" min="0.01" step="0.01" value={f.valor} onChange={set('valor')} />
+          )}
+        </Campo>
 
-        <div>
-          <label>Vencimento</label>
-          <input
-            type="date"
-            value={f.vencimento}
-            onChange={set('vencimento')}
-          />
-        </div>
+        <Campo label="Vencimento">
+          {(id) => <input id={id} type="date" value={f.vencimento} onChange={set('vencimento')} />}
+        </Campo>
       </div>
 
-      <label>Observação</label>
-      <input
-        maxLength={255}
-        value={f.observacao}
-        onChange={set('observacao')}
-      />
+      <Campo label="Observação">
+        {(id) => <input id={id} maxLength={255} value={f.observacao} onChange={set('observacao')} />}
+      </Campo>
     </Modal>
   )
 }
@@ -114,51 +103,27 @@ export default function Financeiro() {
     ...(aba === 'vencidas' ? { vencidas: true } : {})
   }
 
-  const {
-    dados: despesas,
-    carregando,
-    erro,
-    recarregar
-  } = useApi(
+  const { dados: despesas, carregando, erro, recarregar } = useApi(
     () => financeiroService.listarDespesas(params),
     [aba, pagina]
   )
 
-  const { dados: categorias = [] } = useApi(
-    () => financeiroService.categorias(),
-    []
-  )
+  const { dados: categorias = [] } = useApi(() => financeiroService.categorias(), [])
 
-  const {
-    dados: resumo,
-    recarregar: recarregarResumo
-  } = useApi(
-    () =>
-      financeiroService.resumo({
-        inicio: `${hoje().slice(0, 7)}-01`,
-        fim: hoje()
-      }),
+  const { dados: resumo, recarregar: recarregarResumo } = useApi(
+    () => financeiroService.resumo({ inicio: `${hoje().slice(0, 7)}-01`, fim: hoje() }),
     []
   )
 
   const podeEditar = user.perfil !== 'GERENTE'
 
-  const pg = despesas?.paginacao || {
-    total: 0,
-    pagina: 1,
-    totalPaginas: 1
-  }
+  const pg = despesas?.paginacao || { total: 0, pagina: 1, totalPaginas: 1 }
 
   async function pagar(id) {
     setErroAcao('')
-
     try {
       await financeiroService.pagarDespesa(id)
-
-      await Promise.all([
-        recarregar(),
-        recarregarResumo()
-      ])
+      await Promise.all([recarregar(), recarregarResumo()])
     } catch (e) {
       setErroAcao(e.message)
     }
@@ -189,11 +154,7 @@ export default function Financeiro() {
         )}
       </PageHeader>
 
-      {(erro || erroAcao) && (
-        <div className="err" role="alert">
-          {erro || erroAcao}
-        </div>
-      )}
+      {(erro || erroAcao) && <div className="err" role="alert">{erro || erroAcao}</div>}
 
       <div className="kpis">
         {kpis.map((k) => (
@@ -201,7 +162,6 @@ export default function Financeiro() {
             <div className="ic blue">
               <Icon nome="dollar" size={22} />
             </div>
-
             <div>
               <b>{brl(Number(k.valor))}</b>
               <span>{k.titulo}</span>
@@ -214,13 +174,14 @@ export default function Financeiro() {
         <Abas
           abas={abas}
           atual={aba}
+          painelId="painel-despesas"
           onChange={(x) => {
             setAba(x)
             setPagina(1)
           }}
         />
 
-        <div className="tw">
+        <div className="tw" id="painel-despesas" role="tabpanel" aria-labelledby={`aba-${aba}`}>
           <table>
             <thead>
               <tr>
@@ -229,7 +190,7 @@ export default function Financeiro() {
                 <th>Valor</th>
                 <th>Vencimento</th>
                 <th>Situação</th>
-                <th></th>
+                <th><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
 
@@ -238,70 +199,40 @@ export default function Financeiro() {
                 const dias = x.diasParaVencer ?? diffDias(x.vencimento)
 
                 const status =
-                  x.situacao === 'PAGA'
-                    ? ['Paga', 'ok']
-                    : dias < 0
-                      ? ['Vencida', 'bad']
-                      : dias <= 7
-                        ? ['A vencer', 'warn']
-                        : ['Pendente', '']
+                  x.situacao === 'PAGA' ? ['Paga', 'ok']
+                  : dias < 0 ? ['Vencida', 'bad']
+                  : dias <= 7 ? ['A vencer', 'warn']
+                  : ['Pendente', '']
 
                 return (
                   <tr key={x.id}>
                     <td>
                       <b>{x.descricao}</b>
-
                       {x.observacao && (
-                        <small
-                          className="mut"
-                          style={{ display: 'block' }}
-                        >
-                          {x.observacao}
-                        </small>
+                        <small className="mut" style={{ display: 'block' }}>{x.observacao}</small>
                       )}
                     </td>
-
                     <td>{x.categoria || '—'}</td>
                     <td>{brl(Number(x.valor))}</td>
                     <td>{fd(x.vencimento)}</td>
-
+                    <td><Tag tipo={status[1]}>{status[0]}</Tag></td>
                     <td>
-                      <Tag tipo={status[1]}>
-                        {status[0]}
-                      </Tag>
-                    </td>
-
-                    <td>
-                      {podeEditar &&
-                        x.situacao === 'PENDENTE' &&
-                        !x.cancelada && (
-                          <button
-                            className="btn sec sm"
-                            onClick={() => pagar(x.id)}
-                          >
-                            <Icon nome="check" size={14} /> Marcar como paga
-                          </button>
-                        )}
+                      {podeEditar && x.situacao === 'PENDENTE' && !x.cancelada && (
+                        <button className="btn sec sm" onClick={() => pagar(x.id)}>
+                          <Icon nome="check" size={14} /> Marcar como paga
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )
               })}
 
-              {!carregando &&
-                (despesas?.dados || []).length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="mut">
-                      Nenhuma despesa nesta lista.
-                    </td>
-                  </tr>
-                )}
+              {!carregando && (despesas?.dados || []).length === 0 && (
+                <tr><td colSpan={6} className="mut">Nenhuma despesa nesta lista.</td></tr>
+              )}
 
               {carregando && (
-                <tr>
-                  <td colSpan={6} className="mut">
-                    Carregando…
-                  </td>
-                </tr>
+                <tr><td colSpan={6} className="mut">Carregando…</td></tr>
               )}
             </tbody>
           </table>
@@ -309,28 +240,15 @@ export default function Financeiro() {
 
         <div className="pag">
           <span>
-            {pg.total} despesas · total filtrado{' '}
-            {brl(Number(despesas?.totais?.valorTotal || 0))}
+            {pg.total} despesas · total filtrado {brl(Number(despesas?.totais?.valorTotal || 0))}
           </span>
 
           <div>
-            <button
-              className="btn sec sm"
-              disabled={pagina <= 1}
-              onClick={() => setPagina((x) => x - 1)}
-            >
+            <button className="btn sec sm" disabled={pagina <= 1} onClick={() => setPagina((x) => x - 1)}>
               Anterior
             </button>
-
-            <span style={{ margin: '0 10px' }}>
-              {pg.pagina} / {Math.max(1, pg.totalPaginas)}
-            </span>
-
-            <button
-              className="btn sec sm"
-              disabled={pagina >= pg.totalPaginas}
-              onClick={() => setPagina((x) => x + 1)}
-            >
+            <span style={{ margin: '0 10px' }}>{pg.pagina} / {Math.max(1, pg.totalPaginas)}</span>
+            <button className="btn sec sm" disabled={pagina >= pg.totalPaginas} onClick={() => setPagina((x) => x + 1)}>
               Próxima
             </button>
           </div>
@@ -346,12 +264,7 @@ export default function Financeiro() {
         <DespesaModal
           categorias={categorias}
           onClose={() => setAberto(false)}
-          onSaved={() =>
-            Promise.all([
-              recarregar(),
-              recarregarResumo()
-            ])
-          }
+          onSaved={() => Promise.all([recarregar(), recarregarResumo()])}
         />
       )}
     </>

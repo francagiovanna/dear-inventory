@@ -2,14 +2,8 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import AuthLayout from '../components/AuthLayout'
+import Icon from '../components/Icon'
 import { mensagemDeErro } from '../services/api'
-
-// Ícones inline
-const Svg = ({ children }) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {children}
-  </svg>
-)
 
 export default function Login() {
   const { user, carregando, aviso, limparAviso, entrar } = useAuth()
@@ -37,9 +31,8 @@ export default function Login() {
     try {
       await entrar(email.trim(), senha)
       navigate('/', { replace: true })
-    } catch (e) {
-      // Mensagem vem da API (credenciais inválidas, conta bloqueada, servidor fora do ar...)
-      setErro(mensagemDeErro(e))
+    } catch (err) {
+      setErro(mensagemDeErro(err))
     } finally {
       setEnviando(false)
     }
@@ -56,10 +49,7 @@ export default function Login() {
 
         <label htmlFor="email">Login</label>
         <div className="login-input">
-          <Svg>
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21a8 8 0 0 1 16 0" />
-          </Svg>
+          <Icon nome="user" size={20} />
           <input
             id="email"
             type="text"
@@ -74,10 +64,7 @@ export default function Login() {
 
         <label htmlFor="senha">Senha</label>
         <div className="login-input">
-          <Svg>
-            <rect x="5" y="11" width="14" height="10" rx="2" />
-            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-          </Svg>
+          <Icon nome="lock" size={20} />
           <input
             id="senha"
             type={ver ? 'text' : 'password'}
@@ -93,18 +80,7 @@ export default function Login() {
             title={ver ? 'Ocultar senha' : 'Mostrar senha'}
             aria-label={ver ? 'Ocultar senha' : 'Mostrar senha'}
           >
-            {ver ? (
-              <Svg>
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                <circle cx="12" cy="12" r="3" />
-              </Svg>
-            ) : (
-              <Svg>
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                <circle cx="12" cy="12" r="3" />
-                <path d="M3 3l18 18" />
-              </Svg>
-            )}
+            <Icon nome={ver ? 'eye' : 'eyeoff'} size={20} />
           </button>
         </div>
 
@@ -119,12 +95,7 @@ export default function Login() {
 
         <button type="submit" className="btn login-btn" disabled={enviando}>
           {enviando ? 'Entrando…' : 'Entrar'}
-          {!enviando && (
-            <Svg>
-              <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
-            </Svg>
-          )}
+          {!enviando && <Icon nome="arrow" size={20} />}
         </button>
 
         <p className="login-note">Não tem uma conta? <Link to="/cadastro">Saiba como obter acesso</Link></p>

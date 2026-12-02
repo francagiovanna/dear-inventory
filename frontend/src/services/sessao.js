@@ -17,6 +17,11 @@ export function lerToken() {
 }
 
 export function salvarToken(novo) {
+  // Token vazio não é sessão: evita guardar "undefined" ou string vazia
+  if (!novo || typeof novo !== 'string') {
+    limparToken()
+    return
+  }
   token = novo
   try {
     sessionStorage.setItem(CHAVE, novo)
@@ -38,7 +43,8 @@ export function limparToken() {
 // Serve só para a interface avisar/deslogar a tempo: quem valida de verdade é o servidor.
 export function expiracaoDoToken(t = lerToken()) {
   try {
-    const parte = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    let parte = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    parte += '='.repeat((4 - (parte.length % 4)) % 4) // JWT vem em base64url, sem o "=" do final
     const json = decodeURIComponent(
       atob(parte).split('').map((c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join('')
     )
